@@ -5,6 +5,10 @@
 * A `\u` escape is resolved only when exactly four hex digits follow it.
   `\u-041` no longer makes `ChordPro.parse` throw a `RangeError`, and
   `\u+041` no longer turns into `A`; both stay literal text.
+* `{diagrams}`, `{g}`, `{no_grid}`, `{ng}` and `{titles}` now honour
+  selectors: `{diagrams-ukulele: off}` only changes `Song.diagrams` when the
+  `ukulele` selector is active. The directive stays in `Song.directives`.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-configuration-selectors/>
 
 ## 0.8.0
 
