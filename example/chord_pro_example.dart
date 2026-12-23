@@ -53,6 +53,8 @@ void _printLine(Line line) {
       print('  image: ${line.image?.src}');
     case LineKind.layoutBreak:
       print('  break: ${line.layoutBreak}');
+    case LineKind.columns:
+      print('  columns: ${line.columns}');
     case LineKind.verbatim:
       print('  ${line.verbatim}');
   }

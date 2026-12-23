@@ -10,6 +10,7 @@ void main() {
       expect(line.isComment, isFalse);
       expect(line.isImage, isFalse);
       expect(line.isLayoutBreak, isFalse);
+      expect(line.isColumns, isFalse);
     });
 
     test('a verbatim tab line', () {
@@ -56,6 +57,20 @@ void main() {
         expect(line.isImage, isFalse, reason: entry.key);
         expect(line.layoutBreak, entry.value, reason: entry.key);
       }
+    });
+
+    test('a column-count line', () {
+      final line =
+          ChordPro.parseSong('{columns: 2}').sections.first.lines.first;
+      const span = SourceSpan(line: 1, column: 1, length: 12);
+      expect(line, const Line.columns(columns: 2, span: span));
+      expect(line, isNot(const Line.columns(columns: 3, span: span)));
+      expect(
+        line.hashCode,
+        const Line.columns(columns: 2, span: span).hashCode,
+      );
+      expect(line.isColumns, isTrue);
+      expect(line.isLayoutBreak, isFalse);
     });
   });
 }

@@ -110,6 +110,38 @@ void main() {
       }
     });
 
+    test('keeps non-metadata directives out of metadata.other', () {
+      const sources = [
+        '{start_of_verse: Verse 1}\n{end_of_verse}',
+        '{start_of_solo: Solo}\n{end_of_solo}',
+        '{chorus: Final}',
+        '{comment: softly}',
+        '{image: src="cover.png"}',
+        '{define: G base-fret 1 frets 3 2 0 0 0 3}',
+        '{chord: G}',
+        '{textfont: serif}',
+        '{ts: 12}',
+        '{titles: left}',
+        '{diagrams: off}',
+        '{grid: on}',
+        '{pagetype: a4}',
+        '{new_song: toc=no}',
+      ];
+      for (final source in sources) {
+        final song = ChordPro.parseSong(source);
+        expect(song.metadata.other, isEmpty, reason: source);
+        expect(song.metadata.isEmpty, isTrue, reason: source);
+        expect(song.directives, isNotEmpty, reason: source);
+      }
+    });
+
+    test('{meta} items named like a directive still land in other', () {
+      final song = ChordPro.parseSong('{meta: textfont Times}');
+      expect(song.metadata.other, {
+        'textfont': ['Times'],
+      });
+    });
+
     test('keeps x_ custom extensions out of metadata.other', () {
       const source = '{x_myapp_id: 42}\n{mood: bright}';
       final song = ChordPro.parseSong(source);

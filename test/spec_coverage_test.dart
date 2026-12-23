@@ -9,12 +9,12 @@
 ///   - `chordpro-spec-checklist.md` — spec-mandated behaviour.
 ///   - `doc/reference/non-spec-extensions.md` — deliberate leniencies.
 ///
-/// Motivation: `{colb}` (a non-spec shorthand for `{column_break}`, used
-/// because the spec's `{cb}` is already taken by `{comment_box}`) shipped
-/// undocumented for several releases. Spec-outward audits could not see
-/// it, because it is not a spec feature and so nothing in the checklist
-/// ever pointed at it. This test closes that class of gap: every name the
-/// parser dispatches on must appear in a ledger, or the build fails.
+/// Motivation: `{colb}` (a shorthand for `{column_break}`, whose other
+/// short form `{cb}` is shared with `{comment_box}`) shipped undocumented
+/// for several releases. Spec-outward audits could not see it, because
+/// nothing in the checklist ever pointed at it. This test closes that class
+/// of gap: every name the parser dispatches on must appear in a ledger, or
+/// the build fails.
 ///
 /// Scope: directive names, metadata names, formatting directive names and
 /// chord-quality tokens. Attribute names (`label=`, `shape=`, `anchor=`,

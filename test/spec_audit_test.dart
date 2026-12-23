@@ -1827,6 +1827,16 @@ void _outputLayoutAdditions() {
       // whichever interpretation lands as the directive name.
       expect(s.directives.single.name, anyOf('cb', 'column_break'));
     });
+
+    test(
+        '[§11-columns.position] `{columns}` applies from where it is used '
+        'and may be repeated (since 6.110)', () {
+      final s = ChordPro.parseSong('{columns: 2}\n[C]one\n{columns: 1}');
+      expect(
+        [for (final l in s.sections.single.lines) l.columns],
+        [2, null, 1],
+      );
+    });
   });
 }
 

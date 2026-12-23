@@ -153,7 +153,7 @@ class _Assembler {
     _closeSuppressedAtEndOfSong();
     _closeOpenAtEndOfSong();
     final metadata = reduceMetadata(
-      _expandMeta(directives, diagnostics),
+      _metadataDirectives(directives, diagnostics),
       includeSelected: activeSelectors,
       diagnostics: diagnostics,
     );
@@ -458,6 +458,14 @@ class _Assembler {
       return;
     }
 
+    // `{columns}` takes effect from the point where it is used, so it
+    // needs a place in the body (`directives-columns/`, since 6.110;
+    // Song.pm:2388).
+    if (name == 'columns' || name == 'col') {
+      _addColumns(directive);
+      return;
+    }
+
     if (name == 'image') {
       _addImage(directive);
       return;
@@ -575,6 +583,15 @@ class _Assembler {
         notesMode: notesMode,
         altBrackets: brackets,
       );
+
+  void _addColumns(Directive directive) {
+    // A malformed count is reported by [reduceMetadata], which reads the
+    // same directive for `Metadata.columns`.
+    final columns = parseColumnCount(directive.value ?? '');
+    if (columns == null) return;
+    _looseSection(directive.span)
+        .addColumns(columns: columns, span: directive.span);
+  }
 
   void _addImage(Directive directive) {
     final value = directive.value;
@@ -871,6 +888,10 @@ class _OpenSection {
     _lines.add(Line.layoutBreak(layoutBreak: kind, span: span));
   }
 
+  void addColumns({required int columns, required SourceSpan span}) {
+    _lines.add(Line.columns(columns: columns, span: span));
+  }
+
   Section? finish([SourceSpan? endSpan]) {
     if (kind == SectionKind.loose && _lines.isEmpty) return null;
     final end = endSpan ?? (_lines.isNotEmpty ? _lines.last.span : startSpan);
@@ -892,21 +913,49 @@ class _OpenSection {
   }
 }
 
-/// Expands `{meta: key value}` directives into synthetic `{key: value}`
-/// directives so [reduceMetadata] does not need to know about `meta`.
+/// Whether the spec defines the directive [name] as something other than
+/// metadata (`chordpro-directives/`), so that its value does not belong in
+/// [Metadata.other].
+bool _isNonMetadata(String name) {
+  switch (name) {
+    case 'define':
+    case 'chord':
+    case 'chorus':
+    case 'image':
+    case 'titles':
+    case 'diagrams':
+    case 'g':
+    case 'grid':
+    case 'no_grid':
+    case 'ng':
+    case 'pagetype':
+      return true;
+  }
+  return _isSongBoundary(name) ||
+      _startKindOf(name) != null ||
+      _endKindOf(name) != null ||
+      _commentStyleOf(name) != null ||
+      _layoutBreakOf(name) != null ||
+      matchFormattingDirective(name) != null;
+}
+
+/// Selects the directives [reduceMetadata] should see: everything that is
+/// not [_isNonMetadata], with `{meta: key value}` expanded into synthetic
+/// `{key: value}` directives so the reducer does not need to know about
+/// `meta`.
 ///
 /// Only the metadata reduction sees the expansion: per the reference
 /// implementation `{meta}` declares *metadata* items, so
 /// `{meta: textfont Times}` is metadata named `textfont`, not a
 /// `{textfont}` formatting directive, and [reduceFormatting] is
 /// deliberately given the unexpanded stream.
-Iterable<Directive> _expandMeta(
+Iterable<Directive> _metadataDirectives(
   Iterable<Directive> directives,
   List<Diagnostic> diagnostics,
 ) sync* {
   for (final d in directives) {
     if (d.name != 'meta') {
-      yield d;
+      if (!_isNonMetadata(d.name)) yield d;
       continue;
     }
     final value = d.value;

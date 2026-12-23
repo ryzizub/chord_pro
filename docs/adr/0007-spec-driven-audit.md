@@ -6,7 +6,7 @@
 ## Context
 
 Developed feature-first, the parser drifted from the spec in ways nobody
-noticed, and non-spec leniencies (such as `{colb}`) shipped undocumented.
+noticed, and names it accepted (such as `{colb}`) shipped undocumented.
 
 ## Decision
 
