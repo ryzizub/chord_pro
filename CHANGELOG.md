@@ -1,3 +1,36 @@
+## 0.9.0
+
+ChordPro 6.111 release. The parser is audited against ChordPro 6.111.1, whose
+one file-format change is that `{columns}` now applies from the point where it
+is used.
+
+### Breaking
+
+* Each `{columns: N}` / `{col: N}` now also produces a line in the song body, of
+  the new kind `LineKind.columns`, with the count on `Line.columns`. Add a
+  `LineKind.columns` case to any exhaustive `switch` over `Line.kind`. A
+  `{columns}` outside a section opens a loose section, exactly as `{new_page}`
+  does, so `Song.sections.first` may now be that loose section.
+  Spec: <https://www.chordpro.org/chordpro/directives-columns/>
+
+### New
+
+* `LineKind.columns`, `Line.columns` and `Line.isColumns` give the position of
+  every column change, so a song that switches layout part-way can be rendered
+  correctly. `Metadata.columns` is unchanged and still holds the last value.
+
+### Fixed
+
+* `Metadata.other` no longer collects directives that are not metadata, such as
+  `{image}`, `{comment}`, `{define}`, `{textfont}` or a labelled
+  `{start_of_verse}`. They are still in `Song.directives`. Unknown directives
+  and custom `{meta: name value}` items land in `other` as before.
+* `{columns}` with a value that is not made of digits only, such as `-2`, is now
+  reported as `DiagnosticCode.invalidNumericValue` instead of being accepted.
+* `{colb}` is documented as the spec short form of `{column_break}` that it is,
+  not as an extension of this parser.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-directives/>
+
 ## 0.8.0
 
 Round-tripping release. Text that the parser used to drop on the floor —
