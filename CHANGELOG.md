@@ -9,6 +9,9 @@
   selectors: `{diagrams-ukulele: off}` only changes `Song.diagrams` when the
   `ukulele` selector is active. The directive stays in `Song.directives`.
   Spec: <https://www.chordpro.org/chordpro/chordpro-configuration-selectors/>
+* `Chord.transpose` (and so `Song.transposed`) keeps a slash bass that does
+  not parse as a note: `C/x` up two semitones is now `D/x` instead of `D`.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-chords/>
 
 ## 0.8.0
 
