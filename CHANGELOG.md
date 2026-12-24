@@ -30,6 +30,19 @@ is used.
 * `{colb}` is documented as the spec short form of `{column_break}` that it is,
   not as an extension of this parser.
   Spec: <https://www.chordpro.org/chordpro/chordpro-directives/>
+* A `\u` escape is resolved only when exactly four hex digits follow it.
+  `\u-041` no longer makes `ChordPro.parse` throw a `RangeError`, and
+  `\u+041` no longer turns into `A`; both stay literal text.
+* `{diagrams}`, `{g}`, `{no_grid}`, `{ng}` and `{titles}` now honour
+  selectors: `{diagrams-ukulele: off}` only changes `Song.diagrams` when the
+  `ukulele` selector is active. The directive stays in `Song.directives`.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-configuration-selectors/>
+* `Chord.transpose` (and so `Song.transposed`) keeps a slash bass that does
+  not parse as a note: `C/x` up two semitones is now `D/x` instead of `D`.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-chords/>
+* `DiagramsSetting.toString` now shows the setting
+  (`DiagramsSetting(enabled: true, position: top)`) instead of
+  `Instance of 'DiagramsSetting'`.
 
 ## 0.8.0
 
@@ -437,4 +450,4 @@ Spec-compliance pass against the ChordPro reference parser.
 
 ## 0.1.0
 
-* Intial
+* Initial
