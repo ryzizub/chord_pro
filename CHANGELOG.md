@@ -12,6 +12,9 @@
 * `Chord.transpose` (and so `Song.transposed`) keeps a slash bass that does
   not parse as a note: `C/x` up two semitones is now `D/x` instead of `D`.
   Spec: <https://www.chordpro.org/chordpro/chordpro-chords/>
+* `DiagramsSetting.toString` now shows the setting
+  (`DiagramsSetting(enabled: true, position: top)`) instead of
+  `Instance of 'DiagramsSetting'`.
 
 ## 0.8.0
 
