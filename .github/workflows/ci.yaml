@@ -59,7 +59,7 @@ jobs:
       min_score: 160
 
   license-check:
-    uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/license_check.yml@v1
+    uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/license_check.yml@v2
 
   cognitive-complexity:
     runs-on: ubuntu-latest
