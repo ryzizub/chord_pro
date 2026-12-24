@@ -20,6 +20,9 @@ enum LineKind {
 
   /// A layout break emitted by `{new_page}` / `{column_break}` etc.
   layoutBreak,
+
+  /// A column-count change emitted by `{columns: N}` / `{col: N}`.
+  columns,
 }
 
 /// Which kind of layout break a [Line] requests.
@@ -53,7 +56,8 @@ enum CommentStyle {
 ///
 /// Structured lines carry parsed [tokens]; verbatim lines carry raw
 /// [verbatim] text; comment lines carry a [comment] string and a
-/// [commentStyle]; image lines carry an [image] payload.
+/// [commentStyle]; image lines carry an [image] payload; layout-break and
+/// column lines carry a [layoutBreak] and a [columns] count.
 class Line {
   /// Creates a structured line whose body is a list of [InlineToken]s.
   const Line({required this.tokens, required this.span})
@@ -62,7 +66,8 @@ class Line {
         comment = null,
         commentStyle = null,
         image = null,
-        layoutBreak = null;
+        layoutBreak = null,
+        columns = null;
 
   /// Creates a verbatim line (used inside tab/grid/abc/ly blocks).
   const Line.verbatim({required String this.verbatim, required this.span})
@@ -71,7 +76,8 @@ class Line {
         comment = null,
         commentStyle = null,
         image = null,
-        layoutBreak = null;
+        layoutBreak = null,
+        columns = null;
 
   /// Creates a comment line emitted by a `{comment}`-family directive.
   const Line.comment({
@@ -82,7 +88,8 @@ class Line {
         tokens = const [],
         verbatim = null,
         image = null,
-        layoutBreak = null;
+        layoutBreak = null,
+        columns = null;
 
   /// Creates an image line emitted by an `{image: …}` directive.
   const Line.image({
@@ -93,7 +100,8 @@ class Line {
         verbatim = null,
         comment = null,
         commentStyle = null,
-        layoutBreak = null;
+        layoutBreak = null,
+        columns = null;
 
   /// Creates a layout-break line emitted by `{new_page}` and friends.
   const Line.layoutBreak({
@@ -104,7 +112,18 @@ class Line {
         verbatim = null,
         comment = null,
         commentStyle = null,
-        image = null;
+        image = null,
+        columns = null;
+
+  /// Creates a column-count line emitted by a `{columns: N}` directive.
+  const Line.columns({required int this.columns, required this.span})
+      : kind = LineKind.columns,
+        tokens = const [],
+        verbatim = null,
+        comment = null,
+        commentStyle = null,
+        image = null,
+        layoutBreak = null;
 
   /// Discriminator across line flavours.
   final LineKind kind;
@@ -127,6 +146,13 @@ class Line {
   /// Layout break kind, or `null` if not a layout-break line.
   final LayoutBreak? layoutBreak;
 
+  /// Number of columns the song is laid out in from this line onward, or
+  /// `null` if not a column line.
+  ///
+  /// A song may change it any number of times (ChordPro 6.110).
+  /// Spec: <https://www.chordpro.org/chordpro/directives-columns/>
+  final int? columns;
+
   /// Source span covering the original line.
   final SourceSpan span;
 
@@ -142,6 +168,9 @@ class Line {
   /// Whether this line is a layout break.
   bool get isLayoutBreak => kind == LineKind.layoutBreak;
 
+  /// Whether this line changes the number of layout columns.
+  bool get isColumns => kind == LineKind.columns;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -153,6 +182,7 @@ class Line {
           other.commentStyle == commentStyle &&
           other.image == image &&
           other.layoutBreak == layoutBreak &&
+          other.columns == columns &&
           other.span == span;
 
   @override
@@ -164,6 +194,7 @@ class Line {
         commentStyle,
         image,
         layoutBreak,
+        columns,
         span,
       );
 }

@@ -210,6 +210,67 @@ world
       expect(song.metadata.columns, 3);
     });
 
+    test('each {columns} becomes a line where it is used', () {
+      const source = '''
+{columns: 2}
+{start_of_verse}
+[C]one
+{col: 3}
+[G]two
+{end_of_verse}
+{columns: 1}
+''';
+      final result = ChordPro.parse(source);
+      final song = result.songs.single;
+      expect(
+        [
+          for (final s in song.sections)
+            (s.kind, [for (final l in s.lines) (l.kind, l.columns)]),
+        ].toString(),
+        [
+          (SectionKind.loose, [(LineKind.columns, 2)]),
+          (
+            SectionKind.verse,
+            [
+              (LineKind.structured, null),
+              (LineKind.columns, 3),
+              (LineKind.structured, null),
+            ],
+          ),
+          (SectionKind.loose, [(LineKind.columns, 1)]),
+        ].toString(),
+      );
+      expect(song.metadata.columns, 1);
+      expect(result.diagnostics, isEmpty);
+    });
+
+    test('a malformed {columns} is reported once and adds no line', () {
+      for (final value in ['many', '-2', '1.5', '']) {
+        final result = ChordPro.parse('{columns: $value}');
+        expect(
+          result.diagnostics.map((d) => d.code),
+          [DiagnosticCode.invalidNumericValue],
+          reason: value,
+        );
+        expect(result.songs.single.sections, isEmpty, reason: value);
+        expect(result.songs.single.metadata.columns, isNull, reason: value);
+      }
+    });
+
+    test('{columns} with an inactive selector adds no line', () {
+      const source = '{columns-piano: 2}';
+      expect(ChordPro.parseSong(source).sections, isEmpty);
+      expect(
+        ChordPro.parseSong(source, selectors: {'piano'})
+            .sections
+            .single
+            .lines
+            .single
+            .columns,
+        2,
+      );
+    });
+
     test('# file-comment lines are ignored', () {
       const source = '''
 # this is a comment

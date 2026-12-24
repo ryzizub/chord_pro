@@ -149,6 +149,10 @@ class Metadata {
   final TransposeQualifier transposeQualifier;
 
   /// Number of layout columns (`{columns: N}` / `{col: N}`).
+  ///
+  /// Holds the last value when the song changes it more than once. Since
+  /// ChordPro 6.110 each `{columns}` applies from the point where it is
+  /// used, so lay a song out from its `LineKind.columns` lines instead.
   final int? columns;
 
   /// Free-form tags (`{tag}`), preserved in source order.
@@ -338,6 +342,14 @@ const Set<String> _multiValuedMetadataNames = {
   'time',
 };
 
+final RegExp _digits = RegExp(r'^\d+$');
+
+/// Parses the value of `{columns: N}`, or returns `null` when it is not
+/// made of digits only, the form the reference implementation accepts
+/// (`Song.pm:2384`).
+int? parseColumnCount(String value) =>
+    _digits.hasMatch(value) ? int.tryParse(value) : null;
+
 /// Reduces a stream of [Directive]s into a typed [Metadata].
 ///
 /// Directives whose name is not recognised as metadata are ignored; the
@@ -484,7 +496,7 @@ class _MetadataBuilder {
   }
 
   void _setInt(Directive d, String name, String value) {
-    final n = int.tryParse(value);
+    final n = name == 'columns' ? parseColumnCount(value) : int.tryParse(value);
     if (n == null) {
       _invalidNumber(d, name, value);
       return;

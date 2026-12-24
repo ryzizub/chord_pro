@@ -33,6 +33,8 @@ for (final section in song.sections) {
         print('image: ${line.image?.src}');
       case LineKind.layoutBreak:
         print('break: ${line.layoutBreak}');
+      case LineKind.columns:
+        print('columns from here on: ${line.columns}');
     }
   }
 }

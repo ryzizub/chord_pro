@@ -1,7 +1,7 @@
 # ChordPro 6 Spec Checklist
 
-> **Spec target:** ChordPro reference implementation **6.101** (released 2026-04-30 — most recent at the time of writing).
-> **File-format scope cut-off:** ChordPro 6.100 (released 2026-04-21). 6.101 is a housekeeping release (license + runtime fixes) with no file-format additions.
+> **Spec target:** ChordPro reference implementation **6.111.1** (released 2026-12-15 — most recent at the time of writing).
+> **File-format scope cut-off:** ChordPro 6.110 (released 2026-12-06). 6.110.1, 6.111.0 and 6.111.1 are bug-fix releases with no file-format additions.
 > **Audited passes:** three independent passes against <https://www.chordpro.org/chordpro/> (see §17). When ChordPro publishes a new release, refresh this banner and re-run the audit suite (`test/spec_audit_test.dart`).
 > **Coverage status (v0.6.2):** every parser-implementable spec rule is checked. The remaining `[ ]` items are: the full `parser.preprocess` rewrite-item schema (selective per line type, regex patterns, flags, select conditions — a simplified `preprocessors:` hook covering the common `all` case is implemented), configuration-only switches without a Dart surface (`settings.wraplines`, `settings.choruslabels`, `settings.maj7delta`), the cc-set advance semantics for `[^]` (emitted as `ChordRecallToken`; advancing the cursor is a rendering concern), and the legacy chord-over-lyrics auto-conversion. See the README's "Known limitations" for the up-to-date triage.
 
@@ -15,7 +15,7 @@ Sources used (all under `https://www.chordpro.org/chordpro/`):
 - `chordpro-cheat_sheet/`
 - `chordpro6-relnotes/`
 - `chordpro-version-history/`
-- `chordpro-reference-relnotes/` (per-version 6.000–6.101)
+- `chordpro-reference-relnotes/` (per-version 6.000–6.111.1)
 - `chordpro-markup/`
 - `chordpro-symbols/`
 - `chordpro-colours/`
@@ -618,13 +618,15 @@ Inline `<img/>` form:
 |---|---|---|---|
 | [x] `new_page` | `np` | — | start new logical page (3.6) |
 | [x] `new_physical_page` | `npp` | — | force physical page break (3.6) |
-| [x] `column_break` | `cb` (directives-column_break and cheat sheet — same short form as `comment_box`; full names disambiguate) | — | column break (3.6) |
+| [x] `column_break` | `colb` (chordpro-directives); `cb` (directives-column_break and cheat sheet — same short form as `comment_box`; full names disambiguate) | — | column break (3.6) |
 | [x] `pagetype` | — | `a4`, `letter`, … | legacy; controls paper size (4.0) |
 | [x] `columns` | `col` | integer | number of layout columns (3.6) |
 | [x] `titles` | — | `left`/`center`/`right` | legacy; centre is default (3.6.4) |
 | [x] `diagrams` | — | `on`, `off`, `top`, `bottom` (default), `right`, `below` | replaces obsolete `grid`/`no_grid` (6.020) |
 | [x] `grid` | `g` | (legacy) | obsolete alias for `diagrams` (3.6) |
 | [x] `no_grid` | `ng` | (legacy) | obsolete; equivalent to `diagrams: off` (3.6) |
+
+- [x] `{columns}` applies from the point where it is used ("the remainder of the song") and may be repeated to lay out parts of a song differently. (directives-columns, since: 6.110)
 
 ---
 
@@ -724,7 +726,9 @@ For audit reference — what was added when, so an implementation can decide whi
 - 6.080 (2025-08-18): `sortartist`, `tag`; bookmarks; strum patterns in grids; emergency chord brackets; experimental `allpages` image anchor.
 - 6.090 (2025-10-31): config file types (`instrument`/`style`/`stylemod`/`task`).
 - 6.100 (2026-04-21): chords inside `{define}` / `{chord}` are transposable; `{transpose}` `k` qualifier (follow `{key}`); new substitutions `key.print` / `key.sound`; **removed `key_actual` / `key_from`** ("misleading and not useful", per keys_and_transpositions/) — supersede with `key.print` / `key.sound`; `keys.flats` config (default false — prefer `F#` over `F#/Gb`); `keys.force-common` config (default true — enforce 5-accidental max); `settings.wraplines` line-wrap toggle (default on); `html.style.embed` config (HTML output style embedding); jazzy chord names; image filenames may live next to song files; image filenames support leading `~` for home expansion; ChordPro suppresses `{key}` when transcoding to movable systems; duplicate ToC/outline lines de-duplicated; `settings.strict` default flipped to false.
-- 6.101 (2026-04-30): housekeeping (license → Artistic 2.0; DISPLAY warning fix; PDF info `title` defaults to songbook title; `--text-font` crash fix). **No file-format additions** — checklist cut-off remains 6.100.
+- 6.101 (2026-04-30): housekeeping (license → Artistic 2.0; DISPLAY warning fix; PDF info `title` defaults to songbook title; `--text-font` crash fix). **No file-format additions.**
+- 6.110 (2026-12-06): `{columns}` applies from the point where it is used and may be repeated. The rest is config, CLI, GUI and rendering.
+- 6.110.1 (2026-12-07), 6.111.0 (2026-12-13), 6.111.1 (2026-12-15): startup, ABC rendering and packaging fixes. **No file-format additions** — checklist cut-off remains 6.110.
 
 ---
 
@@ -752,4 +756,4 @@ When auditing the implementation against this checklist:
 2. For each item, find a test (or add one) that exercises it. Mark `[x]` only when a test asserts the spec-correct behaviour.
 3. README's "Non-spec extensions" table lists features the parser accepts beyond the spec — those are not in this checklist (by design).
 4. README's "Known limitations" list flags items deferred (Pango rendering, `format=` interpretation, attribute `}` escaping, typed `{pagetype}` access). Audit should re-evaluate each before declaring spec conformance.
-5. The "Per-version timeline" (§15) is the cut-off map: anything earlier than 6.0 is grandfathered ChordPro 1–5 surface; everything 6.0–6.100 is in-scope for ChordPro 6 conformance.
+5. The "Per-version timeline" (§15) is the cut-off map: anything earlier than 6.0 is grandfathered ChordPro 1–5 surface; everything 6.0–6.110 is in-scope for ChordPro 6 conformance.
