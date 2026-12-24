@@ -42,5 +42,6 @@ After the PR merges and CI on `main` is green, give the maintainer:
   `**Full changelog:** https://github.com/ryzizub/chord_pro/blob/main/CHANGELOG.md`
 - the reminder to run `dart pub publish` with their own credentials.
 
-Claude sessions cannot push tags or create releases here, and must never
-run `dart pub publish` without `--dry-run`.
+Claude sessions cannot push tags or create releases here. Claude runs
+`dart pub publish` without `--dry-run` only when the maintainer explicitly
+asks for it.
