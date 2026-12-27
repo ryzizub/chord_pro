@@ -95,6 +95,7 @@ String _randomSource(Random random) {
 /// Touches every accessor and transform on [song]; none may throw.
 void _expectAccessorsSafe(Song song) {
   expect(song.metadata.isEmpty, isA<bool>());
+  expect(() => song.metadata.durationValue, returnsNormally);
   for (final section in song.sections) {
     section
       ..gridAttributes
@@ -109,8 +110,37 @@ void _expectAccessorsSafe(Song song) {
   expect(() => song.transposed(-5), returnsNormally);
 }
 
+const _huge = '99999999999999999999';
+
+/// Sources with a number that is too big for an [int].
+final _hugeNumbers = <String>[
+  for (final name in ['transpose', 'capo', 'columns', 'year', 'tempo'])
+    '{$name: $_huge}',
+  '{duration: $_huge}',
+  '{duration: $_huge:00}',
+  '{duration: $_huge:00:00}',
+  '{define: A base-fret $_huge frets $_huge fingers $_huge keys $_huge}',
+  '{chord: A keys $_huge}',
+  for (final shape in [_huge, '1x$_huge', '$_huge+4x4', '4x4+$_huge'])
+    '{start_of_grid: $shape}\n| A |\n{end_of_grid}',
+  '{textsize: $_huge}\n{image: x.png scale=$_huge x=$_huge}',
+  '[$_huge]a [A$_huge]b [1$_huge]c',
+];
+
 void main() {
   group('parsing is total', () {
+    test('a number that does not fit an int never throws', () {
+      for (final source in _hugeNumbers) {
+        late Song song;
+        expect(
+          () => song = ChordPro.parseSong(source),
+          returnsNormally,
+          reason: source,
+        );
+        _expectAccessorsSafe(song);
+      }
+    });
+
     test('random input never throws and always yields a song', () {
       const seed = 20260919;
       final random = Random(seed);

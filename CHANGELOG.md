@@ -90,6 +90,9 @@
 * `{grid}` turns the diagrams on, like `{g}` and `{diagrams}`.
 * A colon after the name in a `{define}` separates, so
   `{define: A5: frets …}` defines `A5` and not `A5:`.
+* A number that is too big for an `int`, as in
+  `{transpose: 99999999999999999999}` or in the shape of a grid, no longer
+  throws a `FormatException`.
 * A `{define}` with a repeated attribute keeps the last one. The values of
   both were joined into one list.
   Spec: <https://www.chordpro.org/chordpro/directives-grid_legacy/>

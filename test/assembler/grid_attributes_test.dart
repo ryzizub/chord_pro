@@ -45,6 +45,12 @@ void main() {
       );
     });
 
+    test('a number that does not fit an int is no shape', () {
+      const src = '{sog: 99999999999999999999x4}\n| A |\n{eog}';
+      final g = ChordPro.parseSong(src).sections.single.gridAttributes!;
+      expect(g.measures, isNull);
+    });
+
     test('gridAttributes only set when kind is grid', () {
       const src = '{start_of_verse}\nLine\n{end_of_verse}';
       expect(ChordPro.parseSong(src).sections.single.gridAttributes, isNull);

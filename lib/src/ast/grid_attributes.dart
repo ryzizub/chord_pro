@@ -163,5 +163,8 @@ class _CcDecoded {
   final List<String> progression;
 }
 
-final RegExp _shapeRe =
-    RegExp(r'^(?:(\d+)\+)?(\d+)(?:x(\d+))?(?:\+(\d+))?(?:[:\s](.*))?$');
+/// The digits are limited, so that every number fits an [int].
+final RegExp _shapeRe = RegExp(
+  r'^(?:(\d{1,9})\+)?(\d{1,9})(?:x(\d{1,9}))?(?:\+(\d{1,9}))?'
+  r'(?:[:\s](.*))?$',
+);

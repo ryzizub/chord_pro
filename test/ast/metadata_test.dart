@@ -260,6 +260,8 @@ void main() {
       expect(parse('90.5'), const Duration(seconds: 90, milliseconds: 500));
       expect(parse('about 4 minutes'), isNull);
       expect(parse('1:2:3:4'), isNull);
+      expect(parse('99999999999999999999'), isNull);
+      expect(parse('99999999999999999999:00'), isNull);
       expect(const Metadata().durationValue, isNull);
     });
 
