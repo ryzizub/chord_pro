@@ -92,6 +92,24 @@ void main() {
       expect(chord.chord, isNull);
     });
 
+    test('keeps a metadata substitution as text', () {
+      // chordpro-configuration-format-strings: `%{title}` in a text stands
+      // for the metadata item.
+      final tokens = tokenizeInline(
+        _line('By %{artist} and %{album|on %{}|{c}} [C]100%{c: x}'),
+      );
+      expect(
+        tokens.whereType<TextToken>().map((token) => token.text),
+        equals(['By %{artist} and %{album|on %{}|{c}} ', '100%{c: x}']),
+      );
+      expect(tokens.whereType<InlineDirectiveToken>(), isEmpty);
+    });
+
+    test('reads a directive after an open substitution as before', () {
+      final tokens = tokenizeInline(_line('5 %{x {c: a}'));
+      expect(tokens.whereType<InlineDirectiveToken>(), hasLength(1));
+    });
+
     test('[^] emits ChordRecallToken, not ChordToken', () {
       final tokens = tokenizeInline(_line('[^]word'));
       expect(tokens, hasLength(2));

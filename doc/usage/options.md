@@ -1,7 +1,7 @@
 # Notes mode, strict, preprocessors
 
 ```dart
-// settings.notes: accept lowercase a–g as chord roots
+// settings.notes: accept lowercase a–h as chord roots
 final song = ChordPro.parseSong(source, notesMode: true);
 
 // settings.strict: warn when no {key} directive is present

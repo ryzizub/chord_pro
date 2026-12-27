@@ -198,7 +198,14 @@ ImageDirective? parseImageDirective(
   if (value.isEmpty) return null;
   final attrs = parseKv(value);
   if (attrs.keys.every(_isBlankAttributeName)) return null;
+  return imageDirectiveOf(attrs, span: span);
+}
 
+/// The `{image: …}` directive with the attributes [attrs].
+ImageDirective imageDirectiveOf(
+  Map<String, String> attrs, {
+  required SourceSpan span,
+}) {
   return ImageDirective(
     span: span,
     src: attrs['src'],

@@ -331,14 +331,18 @@ void _chordSyntax() {
     expect(tokens, isNotEmpty);
   });
 
-  test(
-      '[§2.11] strict mode surfaces unknown extensions '
-      'while staying parseable', () {
-    // `tryParse` is intentionally forgiving; unrecognised tail tokens
-    // land in `extension` rather than failing the whole chord.
-    final c = Chord.tryParse('Cwidget');
-    expect(c, isNotNull);
-    expect(c!.extension, 'widget');
+  test('[§2.11] a known extension is a chord, any other word is not', () {
+    // In strict mode, "enabled by default, chord names are only recognized
+    // if they consist of a root note, an optional qualifier, an optional
+    // extension, which must be one of the extension names built-in, and an
+    // optional bass" (chordpro-chords). `[Coda]` is the example of the page
+    // for a name that only the relaxed mode takes.
+    for (final name in ['C7sus4', 'Cm7b5', 'C13#11', 'Bes7', 'C^9', 'C7alt']) {
+      expect(Chord.tryParse(name), isNotNull, reason: name);
+    }
+    for (final name in ['Coda', 'Alpha', 'Cwidget']) {
+      expect(Chord.tryParse(name), isNull, reason: name);
+    }
   });
 
   test('[§2.12a] Pango markup may wrap a chord name', () {
@@ -2252,35 +2256,21 @@ void _latestVersionAdditions() {
     });
 
     test(
-      '[§1.11-keys.force-common] forceCommonKeys substitutes '
-      'exotic sharp roots with enharmonic flats',
+      '[§1.11-keys.force-common] forceCommonKeys writes a key with more than '
+      'five accidentals as its common variant',
       () {
-        // Transposing C up 1 semitone (sharps) → C# without forceCommonKeys.
-        final song = ChordPro.parseSong('{key: C}\n[C]hi');
-        final without = song.transposed(1);
-        final tokenWithout =
-            without.sections.first.lines.first.tokens.first as ChordToken;
-        expect(tokenWithout.chord?.root, 'C#');
-        expect(without.metadata.key, 'C#');
+        // keys_and_transpositions: "The key will be modified to its common
+        // enharmonic variant if there are more than five accidentals, i.e.,
+        // `D♯` becomes `E♭`. This behaviour can be disabled".
+        final song = ChordPro.parseSong('{key: D#}\n[D#]hi [G#/B#]you');
+        expect(song.transposed(0), equals(song));
+        final forced = song.transposed(0, forceCommonKeys: true);
+        expect(forced.metadata.key, 'Eb');
+        expect(_chordNames(forced), ['Eb', 'Ab/C']);
 
-        // With forceCommonKeys: C# (7♯) → Db (5♭).
-        final forced = song.transposed(1, forceCommonKeys: true);
-        final tokenForced =
-            forced.sections.first.lines.first.tokens.first as ChordToken;
-        expect(tokenForced.chord?.root, 'Db');
-        expect(forced.metadata.key, 'Db');
-
-        // D# → Eb, G# → Ab, A# → Bb with forceCommonKeys.
-        final sharps = {'D#': 'Eb', 'G#': 'Ab', 'A#': 'Bb', 'C#': 'Db'};
-        for (final entry in sharps.entries) {
-          final c = Chord.tryParse(entry.key)!;
-          final t = c.transpose(0, forceCommonKeys: true);
-          expect(
-            t.root,
-            entry.value,
-            reason: '${entry.key} with forceCommonKeys',
-          );
-        }
+        // It is an option of the key: the chords of a common key stay.
+        final common = ChordPro.parseSong('{key: E}\n[E]hi [C#m]you [E/G#]la');
+        expect(common.transposed(0, forceCommonKeys: true), equals(common));
       },
     );
 
@@ -2304,3 +2294,10 @@ String _lyricText(String source) {
       .map((t) => t.text)
       .join();
 }
+
+/// The chords of [song] as they are written, in source order.
+List<String> _chordNames(Song song) => [
+      for (final section in song.sections)
+        for (final line in section.lines)
+          for (final token in line.tokens.whereType<ChordToken>()) token.raw,
+    ];
