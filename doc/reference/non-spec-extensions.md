@@ -25,11 +25,11 @@ The parser is more lenient than the published spec in a few places. Each extensi
 | A backslash in the file name of `{image}` | — | It stays, as in the example `"C:\Users\Me\Documents\myimage.png"` of the page; the reference implementation drops it in quotes. `\\`, `\"` and `\'` are escapes in both. |
 | `no` before a bare attribute, `{image: x.png nocenter}`, `{ns notoc}` | `center=0`, `toc=no` | `nocenter`, `no-center` and `no_center` turn `center` off, as in the reference implementation. |
 | `base-fret 0` in a `{define}`  | `base-fret 1`        | Read as `1`, as in the reference implementation.       |
+| `base-fret` and `keys` of 24 and more in a `{define}` | — | Read as written, because the page names no upper limit; the reference implementation reports them as out of range and shows no diagram, but takes them in a `{chord}`. |
 | `BASE-FRET`, `Frets` in a `{define}` | `base-fret`, `frets` | The attribute names match in any case; the reference implementation knows only lower case. |
 | `{define: [C] frets …}`        | —                    | "In this case not other attributes may be specified", so it is reported and left out; the reference implementation warns and keeps the name without the attributes. |
 | `{chord: A diagram off}`        | —                    | A line with `ChordDefinition.diagram` set to `off`, because `{chord}` takes every argument of `{define}`; the reference implementation rejects it. |
 | `{chord: A}` `{key: C}` `{chord: B}` | —               | One line of diagrams; the reference implementation starts a second one after a metadata directive. |
-| `{key: C; D}`                   | —                    | Both keys, as for every other item (`metadata.autosplit`); the reference implementation takes only the first of them. |
 | Two songs of which the first has only metadata, `{title: A}` `{ns}` `{title: B}` | — | They are two songs, because "the current song, if any, is complete"; the reference implementation joins them. |
 | `{new_song}` in a section hidden by its selector | —  | Starts the next song; the reference implementation skips it and joins the two songs. |
 
