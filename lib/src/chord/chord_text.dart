@@ -12,8 +12,10 @@ import 'package:chord_pro/src/chord/chord.dart';
 /// `Am riff` has a chord, `C stop` and `A tempo` have none. Words in
 /// parentheses do not count.
 ///
-/// Returns an empty list when there is no chord, or when markup splits its
-/// name (`D<sup>aug</sup>`), which the format does not allow.
+/// Returns an empty list when there is no chord, when markup splits its name
+/// (`D<sup>aug</sup>`), which the format does not allow, and when a part looks
+/// like a chord but cannot be read (`Am/F#G`): a transposition would move only
+/// the others.
 ///
 /// Spec: <https://www.chordpro.org/chordpro/chordpro-markup/>
 List<Chord> findChords(String text, {bool notesMode = false}) {
@@ -116,21 +118,23 @@ class _ChordScanner {
   /// For each word that is no chord whether it stands in parentheses.
   final _others = <bool>[];
 
+  /// Whether a word seems to have chords that cannot be read.
+  bool _isUnreadable = false;
+
   /// The chords of [text], or none when it is not about chords.
   List<_ChordPart> scan() {
     _readWords();
+    if (_isUnreadable) return const [];
     if (_chords.isEmpty) return _others.isEmpty ? _degrees : const [];
     // A remark in parentheses says nothing about the chord before it.
     final hasChordOutside = _chords.any((chord) => !chord.isInParentheses);
     final hasOtherWords =
         hasChordOutside ? _others.contains(false) : _others.isNotEmpty;
-    if (hasOtherWords && !_chords.any((chord) => _isClear(chord.part.chord))) {
-      return const [];
-    }
-    return [
-      for (final chord in _chords)
-        if (_others.isEmpty || !_isLikeAWord(chord.part.chord)) chord.part,
-    ];
+    // `As` and `Go` are words or chords there, and only one of them moves.
+    final isAboutChords = _chords.any((chord) => _isClear(chord.part.chord)) &&
+        !_chords.any((chord) => _isLikeAWord(chord.part.chord));
+    if (hasOtherWords && !isAboutChords) return const [];
+    return [for (final chord in _chords) chord.part];
   }
 
   void _readWords() {
@@ -193,16 +197,56 @@ class _ChordScanner {
   int _readOther(int start, {required bool isInParentheses}) {
     final separator = text.indexOf(_separator, start);
     final end = separator < 0 ? text.length : separator;
-    if (_isWord(text.substring(start, end))) _others.add(isInParentheses);
+    final word = text.substring(start, end);
+    if (_isWord(word)) _others.add(isInParentheses);
+    final isAfterSlash = start > 1 &&
+        text[start - 1] == '/' &&
+        !_separator.hasMatch(text[start - 2]);
+    _isUnreadable = _isUnreadable ||
+        isAfterSlash && _noteLetter.hasMatch(word) ||
+        _hasChordInside(word);
     return end;
   }
+
+  /// Whether [word] is no chord but seems to hold one: `F#G`, `riff!Am7`.
+  bool _hasChordInside(String word) =>
+      !_daCapo.hasMatch(word) &&
+      (_sharpInWord.hasMatch(word) ||
+          word.split(_symbols).any(_looksLikeChord));
+
+  bool _looksLikeChord(String word) {
+    if (word.isEmpty || word.length > _longestName) return false;
+    if (_isChord(word)) return true;
+    for (var i = 1; i < word.length; i++) {
+      final startsWithChord = _isChord(word.substring(0, i));
+      // `Am7stop` and `AmStop`, but not `Amen`.
+      final isGlued = !_letter.hasMatch(word[i - 1]) ||
+          i > 1 && _upperCase.hasMatch(word[i]);
+      if (startsWithChord && isGlued) return true;
+      // `riffAm` and `GA`, but not `CODA`.
+      final isStart = _noteLetter.hasMatch(word[i]) &&
+          (startsWithChord || !_upperCase.hasMatch(word[i - 1]));
+      if (isStart && _looksLikeChord(word.substring(i))) return true;
+    }
+    return false;
+  }
+
+  bool _isChord(String name) =>
+      Chord.tryParse(name, notesMode: notesMode)?.system == ChordSystem.letter;
 }
 
 /// Longer than any chord name, so that a long text is read in linear time.
 const int _longestName = 40;
 
-bool _hasOpenParenthesis(String name) =>
-    '('.allMatches(name).length != ')'.allMatches(name).length;
+/// Whether [name] has a parenthesis without its other half: `C(b5` or `C)(A`.
+bool _hasOpenParenthesis(String name) {
+  var depth = 0;
+  for (var i = 0; i < name.length && depth >= 0; i++) {
+    if (name[i] == '(') depth++;
+    if (name[i] == ')') depth--;
+  }
+  return depth != 0;
+}
 
 /// Whether [text] says more than a count does: `riff`, but not `x2` or `%`.
 bool _isWord(String text) =>
@@ -236,6 +280,19 @@ final RegExp _letter = RegExp(r'\p{L}', unicode: true);
 
 final RegExp _noLetter = RegExp(r'\P{L}', unicode: true);
 
+final RegExp _noteLetter = RegExp('^[A-H]');
+
+/// `F#g`, but not the `riff#2` of a remark.
+final RegExp _sharpInWord = RegExp(r'\p{L}[#♯♭](?!\d)', unicode: true);
+
+/// `D.C.` is not two chords but "da capo".
+final RegExp _daCapo = RegExp(r'^\P{L}*D\.C\P{L}*$', unicode: true);
+
+final RegExp _upperCase = RegExp(r'\p{Lu}', unicode: true);
+
+/// What no chord name has inside.
+final RegExp _symbols = RegExp(r'[^\p{L}\p{N}#♯♭+^°⁰]+', unicode: true);
+
 final RegExp _count = RegExp(r'^\d*x\d*$', caseSensitive: false);
 
 /// An altered degree, which in notes mode looks like the chord `b`.
@@ -243,6 +300,8 @@ final RegExp _degree = RegExp(r'^[#b♯♭]\d');
 
 final RegExp _clearName = RegExp(
   '[#♯♭+^°⁰øØΔ]|[5679]|1[13]|(?:^|/)[A-H]b'
-  r'|^[A-H](?:mi?|min|maj|dim|aug|sus|add)(?!\p{L})',
+  // The Dutch names but `As` and `Es`.
+  '|^(?:[CDFGA]is|[CDEGAB]es)'
+  r'|^[A-H]s?(?:mi?|min|maj|dim|aug|sus|add)(?!\p{L})',
   unicode: true,
 );

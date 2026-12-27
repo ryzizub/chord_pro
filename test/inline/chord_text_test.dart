@@ -22,8 +22,39 @@ Map<String, String> _upTwo(Iterable<String> brackets) => {
         bracket: _inBracket(ChordPro.parseSong('[$bracket]').transposed(2)),
     };
 
+/// [bracket] in C, moved by [semitones].
+String _moved(String bracket, int semitones) => _inBracket(
+      ChordPro.parseSong('{key: C}\n[$bracket]').transposed(semitones),
+    );
+
 String _inBracket(Song song) =>
     (song.sections.single.lines.single.tokens.single as ChordToken).raw;
+
+/// What may stand before, between and after two chords of a bracket.
+const _joints = [
+  ('', ' ', ''), ('', '  ', ''), ('', '-', ''), ('', ' - ', ''), //
+  ('', ',', ''), ('', ', ', ''), ('', '|', ''), ('', ' | ', ''), //
+  ('', '||', ''), ('', '→', ''), ('', '←', ''), ('', '~', ''), //
+  ('', '<', ''), ('', '>', ''), ('', '=', ''), ('', '&', ''), //
+  ('', ';', ''), ('', ':', ''), ('', '–', ''), ('', '—', ''), //
+  ('(', ')(', ')'), ('', '(', ')'), ('', ' (', ')'), ('(', ') (', ')'),
+];
+
+const _parts = [
+  'C', 'Am7', 'Eb', 'C6/9', 'G7(b9)', 'C/E', 'Am7/G', 'D/F#', 'Ab/C', //
+  'C/E7', 'F#m7b5/E', 'G/x',
+];
+
+/// Every two of [_parts] at every one of [_joints], with their [names].
+List<String> _pairs(String Function(String part) names) => [
+      for (final (before, between, after) in _joints)
+        for (final a in _parts)
+          for (final b in _parts) '$before${names(a)}$between${names(b)}$after',
+    ];
+
+/// [chord] before each of [remarks], six semitones down.
+List<String> _downSix(String chord, List<String> remarks) =>
+    [for (final remark in remarks) _moved('$chord$remark', -6)];
 
 void main() {
   group('ChordToken.chords', () {
@@ -80,6 +111,15 @@ void main() {
         'C/G ring': 'C/G',
         'F/Eb ring': 'F/Eb',
         'ring C^': 'C^',
+        'Am D.C.': 'Am',
+        'Am CODA': 'Am',
+        'riff Esaug': 'Esaug',
+        'Cis F hold': 'Cis F',
+        'Es As (hold)': 'Es As',
+        'G7 Amen': 'G7',
+        'G7 Capo3': 'G7',
+        'Am Bridge': 'Am',
+        'Am/riff': 'Am/riff',
       };
       expect(_chordsOf(brackets.keys), equals(brackets));
       expect(_bracket('Am riff').chord, equals(Chord.tryParse('Am')));
@@ -97,6 +137,19 @@ void main() {
         equals({for (final bracket in brackets) bracket: ''}),
       );
       expect(_bracket('C stop').chord, isNull);
+    });
+
+    test('is empty when a part looks like a chord but cannot be read', () {
+      final brackets = [
+        'D/F#G', 'Am/F#G', 'Am F#G', 'AmG', 'Am GC', 'F#m C•G', //
+        'Am/Gx', 'Am/Bridge', 'C/E•A', 'Bb f#g', 'G7 riff!Am7', //
+        'C6/9.A', 'Am riffBb', 'Bb Am7stop', 'Bb AmGriff', 'Bb Es hold',
+        'Go to Am',
+      ];
+      expect(
+        _chordsOf(brackets),
+        equals({for (final bracket in brackets) bracket: ''}),
+      );
     });
 
     test('is empty for a name that markup splits', () {
@@ -155,9 +208,32 @@ void main() {
       expect(_upTwo(brackets.keys), equals(brackets));
     });
 
+    test('moves each chord of a bracket as if it stood alone', () {
+      List<String> moved(int semitones) => _pairs((part) => part)
+          .map((bracket) => _moved(bracket, semitones))
+          .toList();
+
+      expect(moved(2), equals(_pairs((part) => _moved(part, 2))));
+      expect(moved(-6), equals(_pairs((part) => _moved(part, -6))));
+    });
+
+    test('names a bass from its chord also before a remark', () {
+      const remarks = ['', ' x2', 'x2', ' 2x', ' %', '*', '.', ' (hold)'];
+      expect(
+        _downSix('D/F#', remarks),
+        equals(remarks.map((remark) => 'G#/B#$remark')),
+      );
+      expect(
+        _downSix('/F#', remarks),
+        equals(remarks.map((remark) => '/B#$remark')),
+      );
+      // A chord over another one has a root of its own.
+      expect(_moved('D/F#m7', -6), equals('G#/Cm7'));
+    });
+
     test('moves a bracket again whose chord now looks like a letter', () {
       const brackets = [
-        'Bb riff', '<b>Ab</b> hold (Eb)', 'D#/F# or C#', 'Do Am Do play', //
+        'Bb riff', '<b>Ab</b> hold (Eb)', 'D#/F# or C#', //
         'G C x2', 'C/G/E', '1 4 5', 'I IV',
       ];
       for (final bracket in brackets) {
