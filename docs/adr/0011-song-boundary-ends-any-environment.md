@@ -1,4 +1,4 @@
-# 0010. A song boundary ends any open environment
+# 0011. A song boundary ends any open environment
 
 - Status: Accepted
 - Date: 2026-12-27
