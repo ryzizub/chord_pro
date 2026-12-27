@@ -1,4 +1,5 @@
 import 'package:chord_pro/src/ast/section.dart';
+import 'package:chord_pro/src/chord/chord_definition.dart';
 import 'package:chord_pro/src/directive/image_directive.dart';
 import 'package:chord_pro/src/inline/inline_token.dart';
 import 'package:chord_pro/src/source/source_span.dart';
@@ -23,6 +24,9 @@ enum LineKind {
 
   /// A column-count change emitted by `{columns: N}` / `{col: N}`.
   columns,
+
+  /// Chord diagrams emitted by `{chord: …}`.
+  chordDiagrams,
 }
 
 /// Which kind of layout break a [Line] requests.
@@ -57,7 +61,8 @@ enum CommentStyle {
 /// Structured lines carry parsed [tokens]; verbatim lines carry raw
 /// [verbatim] text; comment lines carry a [comment] string, its [tokens] and
 /// a [commentStyle]; image lines carry an [image] payload; layout-break and
-/// column lines carry a [layoutBreak] and a [columns] count.
+/// column lines carry a [layoutBreak] and a [columns] count; lines of chord
+/// diagrams carry [chordDiagrams].
 class Line {
   /// Creates a structured line whose body is a list of [InlineToken]s.
   const Line({required this.tokens, required this.span})
@@ -67,7 +72,8 @@ class Line {
         commentStyle = null,
         image = null,
         layoutBreak = null,
-        columns = null;
+        columns = null,
+        chordDiagrams = const [];
 
   /// Creates a verbatim line (used inside tab/grid/abc/ly blocks).
   const Line.verbatim({required String this.verbatim, required this.span})
@@ -77,7 +83,8 @@ class Line {
         commentStyle = null,
         image = null,
         layoutBreak = null,
-        columns = null;
+        columns = null,
+        chordDiagrams = const [];
 
   /// Creates a comment line emitted by a `{comment}`-family directive.
   const Line.comment({
@@ -89,7 +96,8 @@ class Line {
         verbatim = null,
         image = null,
         layoutBreak = null,
-        columns = null;
+        columns = null,
+        chordDiagrams = const [];
 
   /// Creates an image line emitted by an `{image: …}` directive.
   const Line.image({
@@ -101,7 +109,8 @@ class Line {
         comment = null,
         commentStyle = null,
         layoutBreak = null,
-        columns = null;
+        columns = null,
+        chordDiagrams = const [];
 
   /// Creates a layout-break line emitted by `{new_page}` and friends.
   const Line.layoutBreak({
@@ -113,7 +122,8 @@ class Line {
         comment = null,
         commentStyle = null,
         image = null,
-        columns = null;
+        columns = null,
+        chordDiagrams = const [];
 
   /// Creates a column-count line emitted by a `{columns: N}` directive.
   const Line.columns({required int this.columns, required this.span})
@@ -123,7 +133,19 @@ class Line {
         comment = null,
         commentStyle = null,
         image = null,
-        layoutBreak = null;
+        layoutBreak = null,
+        chordDiagrams = const [];
+
+  /// Creates a line of chord diagrams emitted by `{chord: …}` directives.
+  const Line.chordDiagrams({required this.chordDiagrams, required this.span})
+      : kind = LineKind.chordDiagrams,
+        tokens = const [],
+        verbatim = null,
+        comment = null,
+        commentStyle = null,
+        image = null,
+        layoutBreak = null,
+        columns = null;
 
   /// Discriminator across line flavours.
   final LineKind kind;
@@ -156,6 +178,15 @@ class Line {
   /// Spec: <https://www.chordpro.org/chordpro/directives-columns/>
   final int? columns;
 
+  /// The chords whose diagrams stand on this line, or an empty list if it
+  /// is not a line of chord diagrams.
+  ///
+  /// `{chord}` directives that follow each other share one line. An entry
+  /// with a name only shows a known chord. The entries define nothing: the
+  /// chords that `{define}` declares are in `Song.chordDefinitions`.
+  /// Spec: <https://www.chordpro.org/chordpro/directives-chord/>
+  final List<ChordDefinition> chordDiagrams;
+
   /// Source span covering the original line.
   final SourceSpan span;
 
@@ -174,6 +205,9 @@ class Line {
   /// Whether this line changes the number of layout columns.
   bool get isColumns => kind == LineKind.columns;
 
+  /// Whether this line shows chord diagrams.
+  bool get isChordDiagrams => kind == LineKind.chordDiagrams;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -186,6 +220,7 @@ class Line {
           other.image == image &&
           other.layoutBreak == layoutBreak &&
           other.columns == columns &&
+          listEquals(other.chordDiagrams, chordDiagrams) &&
           other.span == span;
 
   @override
@@ -198,6 +233,7 @@ class Line {
         image,
         layoutBreak,
         columns,
+        Object.hashAll(chordDiagrams),
         span,
       );
 }

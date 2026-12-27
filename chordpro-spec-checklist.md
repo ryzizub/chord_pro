@@ -513,7 +513,7 @@ Forms (env_chord):
 
 Rules:
 
-- [ ] "similar to define but it only displays the chord immediately in the song where the directive occurs." (directives-chord, verbatim)
+- [x] "similar to define but it only displays the chord immediately in the song where the directive occurs." (directives-chord, verbatim)
 - [x] Default not transposed/transcoded.
 - [x] `[name]` brackets enable transposition; when bracketed, no other attributes allowed.
 - [x] `{chord}` accepts the full `{define}` attribute set: `base-fret`, `frets`, `fingers`, `keys`, `copy`, `copyall`, `display`, `diagram`, `format`. (directives-chord, verbatim: "accepts all the same arguments as `{define}`")

@@ -1039,37 +1039,30 @@ void _chordDefinitions() {
       expect(s.chordDefinitions.single.diagram, 'off');
     });
 
-    test('[§8.1h] `format "…"` captured verbatim (substitutions not expanded)',
-        () {
-      // Note: README §"Known limitations" — the directive parser
-      // closes on the first unescaped `}`, so a real `%{name}`
-      // substitution inside a format value would terminate the
-      // directive prematurely. The audit therefore exercises a
-      // brace-free format string here.
-      final s = ChordPro.parseSong('{define: A format "stub"}');
-      expect(s.chordDefinitions.single.format, 'stub');
+    test('[§8.1h] `format "…"` captured, substitutions not expanded', () {
+      // Spec (directives-define/): "you must put a backslash before each
+      // occurrence of `%{`".
+      final s = ChordPro.parseSong(r'{define: A format "\%{root}\%{qual}"}');
+      expect(s.chordDefinitions.single.format, '%{root}%{qual}');
     });
 
     test(
         '[§8.1i] bracketed `[Name]` makes definition transposable '
         '(since 6.100)', () {
-      final s =
-          ChordPro.parseSong('{define: [Am] base-fret 1 frets 0 2 2 1 0 0}');
-      final d = s.chordDefinitions.single;
+      final d = ChordPro.parseSong('{define: [Am]}').chordDefinitions.single;
       expect(d.name, 'Am');
       expect(d.isTransposable, isTrue);
+      // "In this case not other attributes may be specified."
+      final s = ChordPro.parseSong('{define: [Am] frets 0 2 2 1 0 0}');
+      expect(s.chordDefinitions, isEmpty);
     });
 
     test('[§8.2a] `{chord: name}` recall (no body) parses', () {
-      final s = ChordPro.parseSong('{chord: Am}');
-      // Without a body the directive still records a definition entry.
-      expect(s.chordDefinitions, hasLength(1));
-      expect(s.chordDefinitions.single.name, 'Am');
+      expect(_chordOf('{chord: Am}').name, 'Am');
     });
 
     test('[§8.2b] `{chord: name base-fret … frets …}` parses like define', () {
-      final s = ChordPro.parseSong('{chord: Am base-fret 1 frets 0 2 2 1 0 0}');
-      final d = s.chordDefinitions.single;
+      final d = _chordOf('{chord: Am base-fret 1 frets 0 2 2 1 0 0}');
       expect(d.name, 'Am');
       expect(d.frets.length, 6);
     });
@@ -1079,9 +1072,9 @@ void _chordDefinitions() {
       () {
         final s = ChordPro.parseSong('one\n{chord: Am}\ntwo');
         expect(s.sections.single.lines, hasLength(3));
+        // "it only displays the chord".
+        expect(s.chordDefinitions, isEmpty);
       },
-      skip: 'AUDIT: `{chord}` has no line of its own. '
-          'Recorded in doc/reference/limitations.md.',
     );
 
     test('[§8.3a] `{transpose: 2}` captured as int', () {
@@ -1845,23 +1838,12 @@ void _chordDefinitionsAdditions() {
         '[§8.2-attrs] `{chord}` accepts `copy`, `copyall`, `display`, '
         '`diagram`, `format`, `keys` like `{define}`', () {
       // Each of these should round-trip through the same parser.
-      final copy = ChordPro.parseSong('{chord: A2 copy A}');
-      expect(copy.chordDefinitions.single.copy, 'A');
-
-      final copyall = ChordPro.parseSong('{chord: A2 copyall A}');
-      expect(copyall.chordDefinitions.single.copyall, 'A');
-
-      final display = ChordPro.parseSong('{chord: A display A♭}');
-      expect(display.chordDefinitions.single.display, 'A♭');
-
-      final diagram = ChordPro.parseSong('{chord: A diagram off}');
-      expect(diagram.chordDefinitions.single.diagram, 'off');
-
-      final fmt = ChordPro.parseSong('{chord: A format "STUB"}');
-      expect(fmt.chordDefinitions.single.format, 'STUB');
-
-      final keys = ChordPro.parseSong('{chord: Cmaj keys 0 4 7}');
-      expect(keys.chordDefinitions.single.keys, [0, 4, 7]);
+      expect(_chordOf('{chord: A2 copy A}').copy, 'A');
+      expect(_chordOf('{chord: A2 copyall A}').copyall, 'A');
+      expect(_chordOf('{chord: A display A♭}').display, 'A♭');
+      expect(_chordOf('{chord: A diagram off}').diagram, 'off');
+      expect(_chordOf('{chord: A format "STUB"}').format, 'STUB');
+      expect(_chordOf('{chord: Cmaj keys 0 4 7}').keys, [0, 4, 7]);
     });
 
     test(
@@ -2299,6 +2281,15 @@ String _lyricText(String source) {
       .map((t) => t.text)
       .join();
 }
+
+/// The only chord that the `{chord}` in [source] displays.
+ChordDefinition _chordOf(String source) => ChordPro.parseSong(source)
+    .sections
+    .single
+    .lines
+    .single
+    .chordDiagrams
+    .single;
 
 /// The chords of [song] as they are written, in source order.
 List<String> _chordNames(Song song) => [

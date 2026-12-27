@@ -60,7 +60,8 @@ class Song {
   /// should iterate [activeSections] instead.
   final List<Section> sections;
 
-  /// Chord definitions declared via `{define}` / `{chord}`.
+  /// Chord definitions declared via `{define}`. A `{chord}` defines nothing
+  /// and is a line of its section, see [Line.chordDiagrams].
   final List<ChordDefinition> chordDefinitions;
 
   /// All directives that belonged to this song, in source order.
@@ -573,6 +574,13 @@ Line _transposeLine(Line line, _MoveChord move) {
         image: _transposeImage(line.image!, moveHere),
         span: line.span,
       );
+    case LineKind.chordDiagrams:
+      return Line.chordDiagrams(
+        chordDiagrams: List.unmodifiable(
+          line.chordDiagrams.map((chord) => _transposeDefinition(chord, move)),
+        ),
+        span: line.span,
+      );
     case LineKind.verbatim:
     case LineKind.layoutBreak:
     case LineKind.columns:
@@ -632,7 +640,7 @@ ImageDirective _transposeImage(
 
 final RegExp _transposableName = RegExp(r'^\[(.*)\]$');
 
-/// Moves a definition of a chord in brackets, `{define: [C]}`. Any other one
+/// Moves a chord in brackets, `{define: [C]}` or `{chord: [C]}`. Any other one
 /// is not transposed (`directives-define/`).
 ChordDefinition _transposeDefinition(
   ChordDefinition definition,

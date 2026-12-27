@@ -150,6 +150,7 @@ void main() {
 {comment: Intro [C]}
 {image: chord="[C]"}
 {define: C}
+{chord: [C]}
 ''');
       final played = song.resolved();
       expect(
@@ -158,7 +159,8 @@ void main() {
       );
       final lines = played.sections.single.lines;
       expect(lines.first.comment, equals('Intro [D]'));
-      expect(lines.last.image?.chord, equals('[D]'));
+      expect(lines[1].image?.chord, equals('[D]'));
+      expect(lines.last.chordDiagrams.single.name, equals('D'));
     });
 
     group('names the chords', () {

@@ -45,7 +45,7 @@ enum DiagnosticCode {
   /// Reported once for each text in a song.
   unknownChord,
 
-  /// A `{define}` / `{chord}` body could not be parsed.
+  /// The body of a `{define}` or `{chord}` is not a valid chord definition.
   malformedChordDefinition,
 
   /// An `{image}` directive carried no body.

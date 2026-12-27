@@ -147,7 +147,7 @@ void main() {
       // directives-define: "The chord definition is not transposed or
       // transcoded unless you write the chord name between chord brackets".
       final song = ChordPro.parseSong(
-        '{key: C}\n{define: [Eb]}\n{chord: [C/E]}\n'
+        '{key: C}\n{define: [Eb]}\n{define: [C/E]}\n'
         '{define: C frets x 3 2 0 1 0}\n{define: [Foo]}',
       ).transposed(7);
       expect(
@@ -159,6 +159,19 @@ void main() {
         equals(['[Bb]', '[G/B]', 'C frets x 3 2 0 1 0', '[Foo]']),
       );
       expect(song.chordDefinitions.first.isTransposable, isTrue);
+    });
+
+    test('moves the chord of a {chord} in brackets', () {
+      // The rule of {define} above, which directives-chord refers to.
+      final song = ChordPro.parseSong(
+        '{key: C}\n{chord: [Eb]}\n{chord: Am}\n{sov}\n[C]la\n{chord: [C/E]}',
+      ).transposed(7);
+      final shown = song.sections
+          .expand((section) => section.lines)
+          .expand((line) => line.chordDiagrams);
+      expect(shown.map((chord) => chord.name), equals(['Bb', 'Am', 'G/B']));
+      expect(shown.map((chord) => chord.raw), equals(['[Bb]', 'Am', '[G/B]']));
+      expect(song.chordDefinitions, isEmpty);
     });
 
     test('moves the chord of an image in brackets', () {

@@ -55,6 +55,8 @@ void _printLine(Line line) {
       print('  break: ${line.layoutBreak}');
     case LineKind.columns:
       print('  columns: ${line.columns}');
+    case LineKind.chordDiagrams:
+      print('  diagrams: ${line.chordDiagrams.map((c) => c.name).join(' ')}');
     case LineKind.verbatim:
       print('  ${line.verbatim}');
   }
