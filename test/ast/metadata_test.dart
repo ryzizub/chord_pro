@@ -163,7 +163,6 @@ void main() {
 {album: G; H}
 {time: 3/4; 4/4}
 {tempo: 90; 100}
-{key: C; D}
 {tag: x; y}
 {meta: mood happy; sad}
 ''').metadata;
@@ -173,7 +172,6 @@ void main() {
         expect(m.albums, ['G', 'H']);
         expect(m.times, ['3/4', '4/4']);
         expect(m.tempos, [90, 100]);
-        expect(m.keys, ['C', 'D']);
         expect(m.tags, ['x', 'y']);
         expect(m.other['mood'], ['happy', 'sad']);
       });
@@ -241,6 +239,15 @@ void main() {
 
     test('{key} takes a chord in brackets', () {
       expect(ChordPro.parseSong('{key: [F#m]}').metadata.key, 'F#m');
+    });
+
+    test('{key} takes the first of its values that names a key', () {
+      final result = ChordPro.parse('{key: C; D}\n{key: Foo; Am}\n{key: Bar}');
+      expect(result.songs.single.metadata.keys, ['C', 'Am', 'Bar']);
+      expect(
+        result.diagnostics.map((d) => (d.code, d.span.line)),
+        [(DiagnosticCode.invalidKey, 2), (DiagnosticCode.invalidKey, 3)],
+      );
     });
 
     test('durationValue reads seconds and a time', () {

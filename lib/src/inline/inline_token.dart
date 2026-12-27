@@ -1,6 +1,7 @@
 import 'package:chord_pro/src/chord/chord.dart';
 import 'package:chord_pro/src/directive/directive.dart';
 import 'package:chord_pro/src/source/source_span.dart';
+import 'package:chord_pro/src/util/equality.dart';
 
 /// Base class for tokens produced by the inline tokenizer.
 sealed class InlineToken {
@@ -32,21 +33,30 @@ final class TextToken extends InlineToken {
 
 /// A `[chord]` token.
 ///
-/// [chord] is `null` when the bracketed content could not be parsed as
-/// a chord (the raw form is still available via [raw]).
+/// A bracket usually holds one [chord]. It may also hold several [chords]
+/// (`[G C]`), or none when its text is not about chords (`[Chorus]`). Markup,
+/// parentheses and remarks around a chord stay in [raw]: `[<b>(C)</b>]` has
+/// the chord `C`.
 final class ChordToken extends InlineToken {
   /// Creates a new [ChordToken].
   const ChordToken({
     required this.raw,
     required this.chord,
     required super.span,
-  });
+    List<Chord>? chords,
+  }) : _chords = chords;
 
   /// Original text inside the brackets (without the brackets).
   final String raw;
 
-  /// Parsed chord, if recognisable.
+  /// The chord in the bracket, or `null` when there is none or more than one.
   final Chord? chord;
+
+  final List<Chord>? _chords;
+
+  /// Every chord in the bracket, in the order of [raw]. Unmodifiable.
+  List<Chord> get chords =>
+      _chords ?? List.unmodifiable([if (chord != null) chord!]);
 
   @override
   bool operator ==(Object other) =>
@@ -54,10 +64,11 @@ final class ChordToken extends InlineToken {
       other is ChordToken &&
           other.raw == raw &&
           other.chord == chord &&
+          listEquals(other.chords, chords) &&
           other.span == span;
 
   @override
-  int get hashCode => Object.hash(raw, chord, span);
+  int get hashCode => Object.hash(raw, chord, Object.hashAll(chords), span);
 
   @override
   String toString() => 'ChordToken($raw)';
