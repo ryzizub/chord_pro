@@ -66,7 +66,35 @@ void main() {
 
     test('returns null for empty name', () {
       expect(parseDirectiveLine(_line('{}')), isNull);
-      expect(parseDirectiveLine(_line('{: value}')), isNull);
+      expect(parseDirectiveLine(_line('{ : }')), isNull);
+    });
+
+    test('runs to the last `}` of the line', () {
+      expect(parseDirectiveLine(_line('{c: a } b}'))!.value, 'a } b');
+      expect(
+        parseDirectiveLine(_line('{subtitle: of %{title}}'))!.value,
+        'of %{title}',
+      );
+    });
+
+    test('reads two directives on one line as one', () {
+      final d = parseDirectiveLine(_line('{c: a}{c: b}'))!;
+      expect(d.name, 'c');
+      expect(d.value, 'a}{c: b');
+      expect(d.span, const SourceSpan(line: 1, column: 1, length: 12));
+    });
+
+    test('closes on a last `}` that follows a backslash', () {
+      expect(parseDirectiveLine(_line(r'{c: x \}'))!.value, r'x \');
+    });
+
+    test('ignores spaces and colons before the name', () {
+      final spaced = parseDirectiveLine(_line('{ c: x }'))!;
+      expect(spaced.name, 'c');
+      expect(spaced.value, 'x');
+      final colon = parseDirectiveLine(_line('{:c: x}'))!;
+      expect(colon.name, 'c');
+      expect(colon.value, 'x');
     });
 
     test('tolerates surrounding whitespace', () {

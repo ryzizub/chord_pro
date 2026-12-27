@@ -52,7 +52,7 @@ Legend:
 - [x] File is a sequence of lines. A line is one of: lyrics-and-chords line, directive line, comment line, empty line. (intro, verbatim: "Lyrics-and-chords lines / Directive lines / Comment lines (starting with `#`) / Empty lines (permitted)")
 - [x] Recognised file extensions: `.cho`, `.crd`, `.chopro`, `.chord`, `.pro`. (intro)
 - [x] A file may contain multiple songs. Songs are delimited by `{new_song}` / `{ns}`. (intro, see §6.1)
-- [ ] A TAB character on input is a single space. (relnotes 5.989, verbatim: "Replace TAB characters by a single space on input"; `Song.pm:434`)
+- [x] A TAB character on input is a single space. (relnotes 5.989, verbatim: "Replace TAB characters by a single space on input"; `Song.pm:434`)
 
 ### 1.2 Encoding
 
@@ -81,7 +81,7 @@ Legend:
 - [x] `[*` … `]` is an annotation bracket. (intro: "textual remarks placed above the lyrics, just like chords"; cheat_sheet)
 - [x] `{` … `}` is a directive. (intro)
 - [x] Spec assumes a directive occupies its own line (intro: "Directive lines"). README marks mid-lyric `{…}` as a parser-specific lenience.
-- [ ] A directive line starts with `{` and ends with `}`, so the directive runs to the last `}` on its line and its value may contain a `}`. (intro, verbatim: "lines that start with `{` and end with `}`"; `Song.pm:770`)
+- [x] A directive line starts with `{` and ends with `}`, so the directive runs to the last `}` on its line and its value may contain a `}`. (intro, verbatim: "lines that start with `{` and end with `}`"; `Song.pm:770`)
 
 ### 1.8 Key/value semantics (key_value_pairs)
 
@@ -747,7 +747,7 @@ For audit reference — what was added when, so an implementation can decide whi
 - [x] The `colour` vs `color` synonym is not declared on the markup page; it is observable in implementations and confirmed by the README.
 - [x] Mode markers (`m` / `min` / `major`) on `{key}` values, and Nashville/Roman acceptance for `{key}`, are not stated on the directives-key page; the chord grammar shows root-form parity but the `{key}` page only shows `C`.
 - [x] `{pagetype}` value list is illustrative (`a4`, `letter`); implementations support more.
-- [ ] No page says what a `}` inside a directive value means. The introduction defines a directive line by its first and last character, so the value runs to the last `}` (see §1.7).
+- [x] No page says what a `}` inside a directive value means. The introduction defines a directive line by its first and last character, so the value runs to the last `}` (see §1.7).
 - [x] The spec assumes a directive line; parsers that accept mid-lyric `{…}` are doing so as a non-spec extension.
 - [x] Backslash escapes within lyrics (`\[`, `\]`, `\{`, `\}`, `\\`) are not declared by the spec — README marks them as a non-spec leniency of this Dart parser.
 - [x] `{define}` page uses both `base-fret` (hyphen) and `base_fret` (underscore) interchangeably. Robust parsers should accept either spelling.

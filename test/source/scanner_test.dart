@@ -25,14 +25,19 @@ void main() {
       expect(lines[1].isBlank, isTrue);
     });
 
-    test('detects file-comment lines', () {
+    test('detects a `#` in the first column as a file comment', () {
       final lines = scan('# top\n  # indented\nplain\n#');
       expect(lines.map((l) => l.isFileComment).toList(), [
         true,
-        true,
+        false,
         false,
         true,
       ]);
+    });
+
+    test('reads a TAB character as one space', () {
+      expect(scan('a\tb').single.text, 'a b');
+      expect(scan(r'a\u0009b').single.text, 'a b');
     });
 
     test(r'concatenates lines that end in `\` (ChordPro 6.01)', () {

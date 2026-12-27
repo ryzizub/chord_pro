@@ -27,7 +27,8 @@ void main() {
           .whereType<TextToken>()
           .map((t) => t.text)
           .join();
-      expect(text, 'A\tB');
+      // The resolved TAB is then one space, like any other (Song.pm:434).
+      expect(text, 'A B');
     });
 
     test('a line with no backslash is passed through untouched', () {

@@ -2,7 +2,8 @@
 
 - ChordPro 6.01 scanner: trailing `\` line continuation and `\uXXXX` Unicode escapes anywhere in input text.
 - ChordPro 6.060 brace-form `\u{X+}` Unicode escape (1+ hex digits, supports surrogate-pair recombination).
-- File-level `#` comments dropped.
+- Lines that start with `#` dropped. A `#` after a space is text.
+- A TAB character is read as one space.
 - `parser.altbrackets` configuration (`ChordPro.parse(..., altBrackets: '«»')`) reads the configured pair as chord brackets. The rewrite applies to lyric lines only — directive values and verbatim bodies (`tab`, `grid`, `abc`, `ly`, `svg`, `textblock`, `grille`) keep the characters as written, so a song that uses `«»` as quotation marks is not mangled.
 - `parser.preprocess` hook via `preprocessors:` — a `List<Preprocessor>` of `String Function(String line)` functions applied to every source line before scanning.
 - `settings.notes` via `notesMode: true` — lowercase `a`–`h` accepted as letter-system chord roots.

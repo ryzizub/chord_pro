@@ -34,6 +34,14 @@
 * `DiagnosticCode` has the new values `invalidKey` and `unknownChord`. Add a
   case for each to any exhaustive `switch`. A song with a bracket that is no
   chord, such as `[Chorus]`, now has a diagnostic.
+* A line that starts with `{` and ends with `}` is now one directive, up to
+  its last `}`. `{c: a}{c: b}` was two inline directives and is now one
+  comment, `a}{c: b`. Put each directive on its own line.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-introduction/>
+* Only a `#` in the first column starts a remark. An indented ` # text` was
+  dropped and is now text, and so is an indented `#(…)` in a LilyPond body.
+  Move indented remarks to the first column.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-introduction/>
 
 ### New
 
@@ -90,6 +98,13 @@
   read as the directive `{artist}`.
   Spec: <https://www.chordpro.org/chordpro/chordpro-configuration-format-strings/>
 * A key in lower case or with a mode (`am`, `D dorian`) moves with the chords.
+* A directive value may contain a `}`. `{comment: a } b}`,
+  `{subtitle: of %{title}}` and a `{define}` with a `format "\%{root}"` were
+  read as lyrics, and the definition was lost.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-directives/>
+* Spaces and colons before the name of a directive are ignored, so
+  `{ comment: x }` is a comment and no longer a lyric line.
+* A TAB character is read as one space, as ChordPro does since 5.989.
 
 ## 0.9.0
 
