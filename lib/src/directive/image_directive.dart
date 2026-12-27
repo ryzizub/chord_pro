@@ -87,7 +87,7 @@ class ImageDirective {
   /// `align=` — horizontal alignment (`left`, `center`, `right`).
   final String? align;
 
-  /// `border=` — frame width.
+  /// `border=` — frame width. A bare `border` gives `1`, one point.
   final String? border;
 
   /// `title=` — optional caption (HTML `title` attribute).
@@ -134,7 +134,8 @@ class ImageDirective {
   /// cheat sheet uses `bordertrbl=`. Both names map to this field.
   final String? bordertrbl;
 
-  /// `center=` — deprecated boolean alias for `align=center`.
+  /// `center=` — deprecated boolean alias for `align=center`. A bare
+  /// `center` gives `1`.
   final String? center;
 
   /// `chord=` — name of a chord to render the diagram for. When set,

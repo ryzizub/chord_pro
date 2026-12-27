@@ -29,6 +29,11 @@
   `{title}` and `{subtitle}` stay whole. Pass `metadataAutosplit: false` to
   `ChordPro.parse` or `ChordPro.parseSong` to keep the values whole.
   Spec: <https://www.chordpro.org/chordpro/chordpro-configuration-generic/>
+* An attribute without a value has the value `1` and not an empty string:
+  `{image: "score.png" center border}`. With `no` before it, as in
+  `nocenter`, it is `0`. Compare `ImageDirective.border`, `center` and the
+  `attributes` maps with `1` where you compared them with `''`.
+  Spec: <https://www.chordpro.org/chordpro/directives-image/>
 
 ### New
 
@@ -52,6 +57,9 @@
 * A `{new_song}` at the start or the end of a file, or right after another
   one, no longer makes an empty song. `{ns toc=no}` at the start of a file
   now applies to the first song.
+  Spec: <https://www.chordpro.org/chordpro/directives-new_song/>
+* `{ns toc}` keeps the song in the table of contents, and `{ns notoc}`
+  leaves it out. It was the other way round.
   Spec: <https://www.chordpro.org/chordpro/directives-new_song/>
 * A `{new_song}` whose selector does not apply, such as `{ns-ukulele}`, is
   ignored.

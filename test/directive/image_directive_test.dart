@@ -71,6 +71,15 @@ void main() {
       );
     });
 
+    test('`center` and `border` need no value', () {
+      final on = parseImageDirective('x.png center border', span: span)!;
+      expect(on.center, '1');
+      expect(on.border, '1');
+      final off = parseImageDirective('x.png nocenter no-border', span: span)!;
+      expect(off.center, '0');
+      expect(off.border, '0');
+    });
+
     test('a backslash stays in a file name', () {
       // The path is the example on the page of the directive.
       const path = r'C:\Users\Me\Documents\myimage.png';

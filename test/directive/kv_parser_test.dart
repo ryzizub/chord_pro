@@ -23,8 +23,17 @@ void main() {
       expect(parseKv(r'label="a\\n\"b\""'), {'label': r'a\n"b"'});
     });
 
-    test('bare attribute -> empty value', () {
-      expect(parseKv('persist label="X"'), {'persist': '', 'label': 'X'});
+    test('a bare attribute is on', () {
+      expect(parseKv('persist label="X"'), {'persist': '1', 'label': 'X'});
+      expect(parseKv('omit'), {'omit': '1'});
+    });
+
+    test('a bare attribute with `no` before it is off', () {
+      for (final word in ['nocenter', 'no-center', 'no_center', 'NoCenter']) {
+        expect(parseKv(word), {'center': '0'}, reason: word);
+      }
+      expect(parseKv('no'), {'no': '1'});
+      expect(parseKv('nocenter=1'), {'nocenter': '1'});
     });
 
     test('lowercases keys', () {
@@ -36,10 +45,6 @@ void main() {
     test('an unterminated quoted value runs to the end of the input', () {
       expect(parseKv('label="Verse 1'), {'label': 'Verse 1'});
       expect(parseKv("label='Verse 1"), {'label': 'Verse 1'});
-    });
-
-    test('a key with no value is a bare attribute', () {
-      expect(parseKv('omit'), {'omit': ''});
     });
 
     test('a trailing equals gives an empty value', () {
