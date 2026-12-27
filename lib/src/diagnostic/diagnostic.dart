@@ -38,6 +38,13 @@ enum DiagnosticCode {
   /// `settings.strict` is on and the song declares no `{key}`.
   missingKey,
 
+  /// A `{key}` value is not the name of a key as ChordPro writes it.
+  invalidKey,
+
+  /// A `[…]` bracket is neither a chord nor an annotation (`[Chorus]`).
+  /// Reported once for each text in a song.
+  unknownChord,
+
   /// A `{define}` / `{chord}` body could not be parsed.
   malformedChordDefinition,
 
