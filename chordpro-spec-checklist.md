@@ -224,7 +224,7 @@ All metadata directives have an equivalent `{meta: name value}` form. (directive
 - [x] `name` must be a single word; underscores allowed. (directives-meta, verbatim: "name must be a single word but may include underscores")
 - [x] Repeating a `{meta: name v}` adds another value (multi-valued). (directives-meta, verbatim: "Multiple values can be set by multiple meta-directives")
 - [x] Custom names are free-form; lowercase single words advised. (directives-meta)
-- [ ] `metadata.autosplit` (default true): a value is split on `metadata.separator` (default `; `) into several values, so `{artist: A; B}` names two artists. `{title}` and `{subtitle}` are not split. (chordpro-configuration-generic; `Song.pm:2242`)
+- [x] `metadata.autosplit` (default true): a value is split on `metadata.separator` (default `; `) into several values, so `{artist: A; B}` names two artists. `{title}` and `{subtitle}` are not split. (chordpro-configuration-generic; `Song.pm:2242`)
 - [x] `arranger` directive exists in addition to the cheat-sheet list. (directives-arranger, README confirms)
 
 | Directive | Short | Value | Notes / since |
@@ -238,7 +238,7 @@ All metadata directives have an equivalent `{meta: name value}` form. (directive
 | [x] `lyricist` | — | text | since 5.0 |
 | [x] `arranger` | — | text | multi-valued (directives-arranger) |
 | [x] `copyright` | — | text | since 5.0 |
-| [ ] `album` | — | text | since 5.0; multi-valued (directives-album, verbatim: "Multiple albums can be specified using multiple directives") |
+| [x] `album` | — | text | since 5.0; multi-valued (directives-album, verbatim: "Multiple albums can be specified using multiple directives") |
 | [x] `year` | — | text/number | since 5.0 |
 | [x] `key` | — | key string (e.g. `C`, `Am`, etc.) | since 5.0; multi-valued (each applies from its position onward, per directives-key); mode/Nashville/Roman not formalised |
 | [x] `time` | — | `n/m` time signature | since 5.0; multi-valued (each from its position onward) |

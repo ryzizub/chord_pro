@@ -38,6 +38,11 @@ class ChordPro {
   /// consistent with the ChordPro 6.100 change that made forgiving the
   /// built-in default.
   ///
+  /// [metadataAutosplit] mirrors `metadata.autosplit`: when `true`, the
+  /// default of the format, a metadata value is split at `; `, so
+  /// `{artist: A; B}` names two artists. `{title}` and `{subtitle}` are not
+  /// split.
+  ///
   /// [preprocessors] mirrors the `parser.preprocess` ChordPro configuration
   /// option. Each [Preprocessor] is applied to every physical source line
   /// (in list order) before the scanner processes it. Use this to implement
@@ -49,6 +54,7 @@ class ChordPro {
     String? altBrackets,
     bool notesMode = false,
     bool strict = false,
+    bool metadataAutosplit = true,
     List<Preprocessor> preprocessors = const [],
   }) {
     _validateAltBrackets(altBrackets);
@@ -57,6 +63,7 @@ class ChordPro {
       selectors: selectors,
       notesMode: notesMode,
       strict: strict,
+      metadataAutosplit: metadataAutosplit,
       preprocessors: preprocessors,
       altBrackets: altBrackets,
     );
@@ -69,6 +76,7 @@ class ChordPro {
     String? altBrackets,
     bool notesMode = false,
     bool strict = false,
+    bool metadataAutosplit = true,
     List<Preprocessor> preprocessors = const [],
   }) =>
       parse(
@@ -77,6 +85,7 @@ class ChordPro {
         altBrackets: altBrackets,
         notesMode: notesMode,
         strict: strict,
+        metadataAutosplit: metadataAutosplit,
         preprocessors: preprocessors,
       ).songs.first;
 }

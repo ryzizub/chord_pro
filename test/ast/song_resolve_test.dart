@@ -273,6 +273,19 @@ void main() {
           keys('{meta: key C}\n{transpose: 2}\n[C]la'),
           equals(['D']),
         );
+        expect(
+          keys('{meta: key: C}\n{transpose: 2}\n[C]la\n{transpose}\n[C]la'),
+          equals(['D']),
+        );
+      });
+
+      test('no key of a section that its selector hides', () {
+        // directives: the selection "applies to _everything_ in the section".
+        const source = '{key: C}\n{sov-ukulele}\n{key: D}\n[C]la\n{eov}\n[C]la';
+        expect(keys(source), equals(['C']));
+        final song = ChordPro.parseSong(source);
+        expect(song.metadata.keys, equals(['C']));
+        expect(song.resolved(), equals(song));
       });
 
       test('the key of a song without chords', () {

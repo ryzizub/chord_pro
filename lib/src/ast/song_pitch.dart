@@ -22,7 +22,8 @@ class SongPitch {
   /// song.
   final SourceSpan? span;
 
-  /// The last `{key}` as written, or `null` before the first one.
+  /// The last `{key}` as written but without brackets, or `null` before the
+  /// first one.
   final String? key;
 
   /// The fret of the capo; 0 without one.

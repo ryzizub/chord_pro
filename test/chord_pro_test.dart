@@ -57,7 +57,7 @@ void main() {
         '[B]Ein [Hm7]Lied [F/B]in [E/H]B [Bes]und [Bb]H [Bridge]so [*B-Teil]zu',
         preprocessors: [_fromGerman],
       );
-      expect(song.metadata.keys, equals(['Bb', 'B', '[Bm]', 'Bb-Dur']));
+      expect(song.metadata.keys, equals(['Bb', 'B', 'Bm', 'Bb-Dur']));
       final tokens = song.sections.single.lines.single.tokens;
       expect(
         [for (final chord in tokens.whereType<ChordToken>()) chord.raw],

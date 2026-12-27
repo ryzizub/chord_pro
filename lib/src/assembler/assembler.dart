@@ -37,6 +37,9 @@ import 'package:chord_pro/src/util/falsy.dart';
 /// lacks a `{key}` directive. Defaults to `false`, matching the ChordPro
 /// 6.100 change that flipped the built-in default from strict to forgiving.
 ///
+/// [metadataAutosplit] mirrors the `metadata.autosplit` configuration
+/// option: when `true`, a metadata value is split at `; `.
+///
 /// [preprocessors] is a list of [Preprocessor] functions applied to each
 /// physical source line (in order) before the scanner processes it.
 /// Mirrors the `parser.preprocess` ChordPro configuration option.
@@ -49,6 +52,7 @@ ParseResult assemble(
   Set<String> selectors = const {},
   bool notesMode = false,
   bool strict = false,
+  bool metadataAutosplit = true,
   List<Preprocessor> preprocessors = const [],
   String? altBrackets,
 }) {
@@ -60,6 +64,7 @@ ParseResult assemble(
     activeSelectors: activeSelectors,
     notesMode: notesMode,
     strict: strict,
+    metadataAutosplit: metadataAutosplit,
     brackets: _AltBrackets.from(altBrackets),
   );
   lines.forEach(assembler.addLine);
@@ -80,17 +85,24 @@ class _Assembler {
     required this.activeSelectors,
     required this.notesMode,
     required this.strict,
+    required this.metadataAutosplit,
     required this.brackets,
   });
 
   final Set<String> activeSelectors;
   final bool notesMode;
   final bool strict;
+  final bool metadataAutosplit;
   final _AltBrackets? brackets;
   final diagnostics = <Diagnostic>[];
   final songs = <Song>[];
 
   List<Directive> directives = <Directive>[];
+  // The part of [directives] that stands outside every section hidden by
+  // its selector. The typed views are reduced from it, because the
+  // selection "applies to _everything_ in the section"
+  // (https://www.chordpro.org/chordpro/chordpro-directives/).
+  List<Directive> visibleDirectives = <Directive>[];
   List<Section> sections = <Section>[];
   List<ChordDefinition> chordDefs = <ChordDefinition>[];
   PitchRecorder pitch = PitchRecorder();
@@ -219,8 +231,9 @@ class _Assembler {
     _closeSuppressedAtEndOfSong();
     _closeOpenAtEndOfSong();
     final metadata = reduceMetadata(
-      _metadataDirectives(directives, diagnostics),
+      _metadataDirectives(visibleDirectives, diagnostics),
       includeSelected: activeSelectors,
+      autosplit: metadataAutosplit,
       diagnostics: diagnostics,
     );
     // Checked against the reduced metadata rather than the raw directive
@@ -245,7 +258,7 @@ class _Assembler {
         sections: List.unmodifiable(sections),
         chordDefinitions: List.unmodifiable(chordDefs),
         formatting: reduceFormatting(
-          directives,
+          visibleDirectives,
           includeSelected: activeSelectors,
         ),
         tocSuppressed: pendingTocSuppressed,
@@ -258,6 +271,7 @@ class _Assembler {
     titlesAlignment = null;
     diagrams = null;
     directives = <Directive>[];
+    visibleDirectives = <Directive>[];
     sections = <Section>[];
     chordDefs = <ChordDefinition>[];
     pitch = PitchRecorder();
@@ -406,6 +420,7 @@ class _Assembler {
     // Every directive lands in the stream before any branch decides what
     // else to do with it: `Song.directives` is lossless (ADR 0004).
     directives.add(directive);
+    visibleDirectives.add(directive);
 
     if (_applySongSetting(directive)) return;
 
@@ -549,14 +564,17 @@ class _Assembler {
     // the reduction cannot tell.
     final item = name == 'meta' ? _expandMeta(directive) : directive;
     if (item == null) return;
-    pitch.add(item);
+    pitch.add(item, autosplit: metadataAutosplit);
     if (item.name == 'key') _checkKey(item);
   }
 
-  /// Reports a `{key}` that names no key (Song.pm:2261).
+  /// Reports a `{key}` whose first value names no key (Song.pm:2275).
   void _checkKey(Directive directive) {
-    final key = directive.value ?? '';
-    if (key.isEmpty || isKeyName(key)) return;
+    final key = splitMetadataValue(
+      directive.value ?? '',
+      autosplit: metadataAutosplit,
+    ).firstOrNull;
+    if (key == null || key.isEmpty || isKeyName(key)) return;
     diagnostics.add(
       Diagnostic(
         severity: DiagnosticSeverity.warning,
@@ -1086,8 +1104,7 @@ Iterable<Directive> _metadataDirectives(
       if (!_isNonMetadata(d.name)) yield d;
       continue;
     }
-    final item = _expandMeta(d);
-    if (item == null) {
+    if ((d.value ?? '').isEmpty) {
       diagnostics.add(
         Diagnostic(
           severity: DiagnosticSeverity.warning,
@@ -1098,36 +1115,28 @@ Iterable<Directive> _metadataDirectives(
       );
       continue;
     }
-    yield item;
+    final item = _expandMeta(d);
+    if (item != null) yield item;
   }
 }
 
 /// The directive `{key: value}` that `{meta: key value}` stands for, or
-/// `null` when [meta] is empty.
+/// `null` when [meta] does not have both a name and a value.
 Directive? _expandMeta(Directive meta) {
-  final value = meta.value;
-  if (value == null || value.isEmpty) return null;
-  final space = _firstWhitespace(value);
-  // `value` is trimmed and non-empty here, so the key is never empty:
-  // `_firstWhitespace` can only return -1 (no whitespace at all) or an
-  // index past the first character.
+  // A colon may follow the name: `{meta: artist: A}` (Song.pm:2239).
+  final match = _metaItem.firstMatch(meta.value ?? '');
+  if (match == null) return null;
   return Directive(
-    name: (space < 0 ? value : value.substring(0, space)).toLowerCase(),
+    name: match.group(1)!.toLowerCase(),
     selector: meta.selector,
     polarity: meta.polarity,
-    value: space < 0 ? '' : value.substring(space + 1).trimLeft(),
+    value: match.group(2),
     span: meta.span,
     fromMeta: true,
   );
 }
 
-int _firstWhitespace(String s) {
-  for (var i = 0; i < s.length; i++) {
-    final ch = s.codeUnitAt(i);
-    if (ch == 0x20 || ch == 0x09) return i;
-  }
-  return -1;
-}
+final RegExp _metaItem = RegExp(r'^[ :]*([^ :]+)[ :]+(.*)$');
 
 /// Applies [preprocessors] to each physical line in [source] and rejoins
 /// with `\n`. Line endings are normalised to `\n` before splitting so

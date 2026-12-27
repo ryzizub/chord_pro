@@ -17,15 +17,21 @@ class PitchRecorder {
   /// Records [directive], whose selector must apply, when it changes the
   /// pitch. A value that cannot be read is left to the metadata reduction,
   /// which reports it.
-  void add(Directive directive) {
+  ///
+  /// With [autosplit] a value is split like that of any other metadata.
+  void add(Directive directive, {required bool autosplit}) {
     final value = directive.value ?? '';
     switch (directive.name) {
       case 'key':
-        if (value.isNotEmpty) _change(directive.span, key: value);
+        final key = readKeyValue(value, autosplit: autosplit);
+        if (key != null) _change(directive.span, key: key);
       case 'capo':
         // `{capo: 0}` takes the capo off. The reference implementation
-        // ignores it (Song.pm:2325).
-        final capo = int.tryParse(value);
+        // ignores it (Song.pm:2325). Of several values the last one counts.
+        final capo = splitMetadataValue(value, autosplit: autosplit)
+            .map(int.tryParse)
+            .whereType<int>()
+            .lastOrNull;
         if (capo != null) _change(directive.span, capo: capo);
       case 'transpose':
         // `{meta: transpose 2}` is metadata only: the reference

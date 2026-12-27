@@ -114,6 +114,14 @@ void main() {
       expect((pitch.key, pitch.capo, pitch.transposition), equals(('G', 2, 0)));
     });
 
+    test('reads values that hold several or stand in brackets', () {
+      final song = ChordPro.parseSong(
+        '{key: C; D}\n{capo: 1; 2}\n[C]la\n{key: [G]}\n[G]la',
+      );
+      expect(_each(song, (pitch) => pitch.key), equals(['C', 'G']));
+      expect(_each(song, (pitch) => pitch.capo), equals([2, 2]));
+    });
+
     test('keeps the letter of {transpose} until another letter comes', () {
       final song = ChordPro.parseSong('''
 {transpose: 1f}

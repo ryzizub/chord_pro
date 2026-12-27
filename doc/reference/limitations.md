@@ -3,8 +3,6 @@
 - Pango-style markup (`<b>`, `<i>`, `<span …>`, `<sym …/>`, `<img …/>`, `<strut …/>`) inside lyrics and comments is preserved verbatim — no inline parsing or rendering.
 - `{define format="…"}` is captured as a typed `String` but the `%{…}` substitutions inside it are not interpreted (rendering concern).
 - `%{…}` metadata substitutions in lyrics, comments, labels and directive values are not resolved (rendering concern).
-- A metadata value is not split at `; `: `{artist: A; B}` is one artist. Use one directive for each value.
-- Only the last `{album}` is on `Metadata.album`; the others are in `Song.directives`.
 - `{tempo}`, `{year}` and `{capo}` take whole numbers only. Another value, such as `{tempo: 120.5}`, is reported and stays in `Song.directives`.
 - `{chord}` has no line of its own in the song body. It is an entry in `Song.chordDefinitions`, and its position is in `Song.directives`.
 - An empty formatting directive (`{chordcolour}`) does not go back to the previous value on `Song.formatting`.

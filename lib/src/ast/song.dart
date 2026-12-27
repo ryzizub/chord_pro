@@ -436,7 +436,7 @@ bool _setsKey(Directive directive) =>
 
 const _endOfChorus = {'end_of_chorus', 'eoc'};
 
-final RegExp _metaKey = RegExp(r'^key\s', caseSensitive: false);
+final RegExp _metaKey = RegExp('^[ :]*key[ :]', caseSensitive: false);
 
 /// The last chorus before [recall] in [sections].
 Section? _chorusBefore(Section recall, List<Section> sections) {
