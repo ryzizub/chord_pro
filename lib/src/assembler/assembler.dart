@@ -472,8 +472,16 @@ class _Assembler {
     final name = directive.name;
 
     // Chord definitions.
-    if (name == 'define' || name == 'chord') {
+    if (name == 'define') {
       _addChordDefinition(directive);
+      return;
+    }
+
+    // `{chord}` "only displays the chord immediately in the song where the
+    // directive occurs"
+    // (https://www.chordpro.org/chordpro/directives-chord/).
+    if (name == 'chord') {
+      _addChordDiagram(directive);
       return;
     }
 
@@ -535,12 +543,23 @@ class _Assembler {
   }
 
   void _addChordDefinition(Directive directive) {
+    final definition = _readChordDefinition(directive);
+    if (definition != null) chordDefs.add(definition);
+  }
+
+  void _addChordDiagram(Directive directive) {
+    final chord = _readChordDefinition(directive);
+    if (chord == null) return;
+    _looseSection(directive.span).addChordDiagram(chord);
+  }
+
+  /// Reads the chord of a `{define}` or `{chord}`. Reports an invalid one
+  /// and returns `null` for it, because a wrong diagram is worse than none.
+  ChordDefinition? _readChordDefinition(Directive directive) {
     final value = directive.value;
-    if (value == null || value.isEmpty) return;
-    final def = parseChordDefinition(value, span: directive.span);
-    if (def != null) {
-      chordDefs.add(def);
-    } else {
+    if (value == null || value.isEmpty) return null;
+    final definition = parseChordDefinition(value, span: directive.span);
+    if (definition == null) {
       diagnostics.add(
         Diagnostic(
           severity: DiagnosticSeverity.warning,
@@ -550,6 +569,7 @@ class _Assembler {
         ),
       );
     }
+    return definition;
   }
 
   void _addChorusRecall(Directive directive) {
@@ -960,6 +980,23 @@ class _OpenSection {
 
   void addColumns({required int columns, required SourceSpan span}) {
     _lines.add(Line.columns(columns: columns, span: span));
+  }
+
+  /// Adds the diagram of [chord] to the line of diagrams that the directive
+  /// before it made, or to a new one (Song.pm:2855).
+  void addChordDiagram(ChordDefinition chord) {
+    final previous = _lines.isEmpty ? null : _lines.last;
+    final isOpen = previous != null && previous.isChordDiagrams;
+    if (isOpen) _lines.removeLast();
+    _lines.add(
+      Line.chordDiagrams(
+        chordDiagrams: List.unmodifiable([
+          if (isOpen) ...previous.chordDiagrams,
+          chord,
+        ]),
+        span: isOpen ? previous.span : chord.span,
+      ),
+    );
   }
 
   Section? finish([SourceSpan? endSpan]) {

@@ -9,8 +9,8 @@ import 'package:chord_pro/src/util/equality.dart';
 ///       [format "FORMAT"] [diagram on|off|COLOUR]`
 ///
 /// Per `lib/ChordPro/Song.pm:2483-2616`. Bracketed names (`[Name]`)
-/// declare a transposable definition (ChordPro 6.100); the parser
-/// discards any other attributes for those.
+/// declare a transposable definition (ChordPro 6.100), which has no
+/// attributes.
 class ChordDefinition {
   /// Creates a new [ChordDefinition].
   const ChordDefinition({
@@ -57,8 +57,9 @@ class ChordDefinition {
   final String? display;
 
   /// `format "FORMAT"` — printf-style format string with `%{...}`
-  /// substitutions. Stored verbatim; the parser does not interpret
-  /// the format string.
+  /// substitutions, without the backslashes that escape them in a
+  /// directive (`\%{root}`). The parser does not interpret the format
+  /// string.
   final String? format;
 
   /// `copy NAME` — name of an existing definition to copy
@@ -117,10 +118,9 @@ class ChordDefinition {
       );
 }
 
-final RegExp _fretRe = RegExp(r'^(?:-?\d+|[-xXN])$');
-final RegExp _fingerNumericRe = RegExp(r'^\d+$');
+final RegExp _numberRe = RegExp(r'^\d+$');
 final RegExp _fingerLetterRe = RegExp(r'^[A-MO-WYZ]$');
-final RegExp _fingerMutedRe = RegExp(r'^[-xXN]$');
+final RegExp _mutedRe = RegExp(r'^[-xXN]$');
 
 const Set<String> _keywords = {
   'base-fret',
@@ -149,9 +149,17 @@ const Map<String, String> _singleValueKeywords = {
 
 /// Parses a `{define}` / `{chord}` value body.
 ///
-/// Returns `null` when the body is empty or names no chord — `{define: ""}`
-/// and `{define: []}` are malformed, not definitions of a chord called
-/// "". Unknown keywords are ignored rather than raising.
+/// Returns `null` when the body is not a valid definition:
+///
+///  - it is empty or names no chord, as in `{define: ""}`;
+///  - it has a word that is no keyword, or a keyword without its value;
+///  - `base-fret` or one of the `keys` is not a number;
+///  - `frets` and `fingers` do not have the same number of positions;
+///  - the name is in brackets and attributes follow it.
+///
+/// A colon separates words like a space, so `{define: A5: frets …}` defines
+/// `A5` (`Song.pm:2638`).
+/// Spec: https://www.chordpro.org/chordpro/directives-define/
 ChordDefinition? parseChordDefinition(
   String value, {
   required SourceSpan span,
@@ -164,7 +172,8 @@ ChordDefinition? parseChordDefinition(
   final name = parsedName.name;
 
   if (parsedName.isTransposable) {
-    // Per spec, bracketed-name definitions cannot carry attributes.
+    // "In this case not other attributes may be specified."
+    if (tokens.length > 1) return null;
     return ChordDefinition(
       name: name,
       raw: value,
@@ -173,50 +182,29 @@ ChordDefinition? parseChordDefinition(
     );
   }
 
-  final singles = <String, String>{};
-  final frets = <int?>[];
-  final fingers = <Object?>[];
-  final keys = <int>[];
-
-  for (var i = 1; i < tokens.length;) {
-    final tok = tokens[i].toLowerCase();
-    final singleKey = _singleValueKeywords[tok];
-    if (singleKey != null) {
-      // A single-value keyword takes the next token, whatever it is; the
-      // last repeat wins.
-      if (i + 1 < tokens.length) {
-        singles[singleKey] = tokens[i + 1];
-        i += 2;
-      } else {
-        i++;
-      }
-      continue;
-    }
-    switch (tok) {
-      case 'frets':
-        final run = _valueRun(tokens, i + 1);
-        frets.addAll(run.values.map(_parseFret));
-        i = run.end;
-      case 'fingers':
-        final run = _valueRun(tokens, i + 1);
-        fingers.addAll(run.values.map(_parseFinger));
-        i = run.end;
-      case 'keys':
-        final run = _valueRun(tokens, i + 1);
-        keys.addAll(run.values.map(int.tryParse).whereType<int>());
-        i = run.end;
-      default:
-        i++;
-    }
+  final attributes = _readAttributes(tokens);
+  if (attributes == null) return null;
+  final singles = attributes.singles;
+  final frets = attributes.runs['frets'];
+  final fingers = attributes.runs['fingers'];
+  if (frets != null && fingers != null && frets.length != fingers.length) {
+    return null;
   }
 
-  final baseFret = singles['base-fret'];
+  // "The offset must be 1 or higher"; the reference implementation reads a
+  // 0 as 1 (Chords.pm:403).
+  final baseFret = switch (int.tryParse(singles['base-fret'] ?? '')) {
+    0 => 1,
+    final offset => offset,
+  };
   return ChordDefinition(
     name: name,
-    baseFret: baseFret == null ? null : int.tryParse(baseFret),
-    frets: List.unmodifiable(frets),
-    fingers: List.unmodifiable(fingers),
-    keys: List.unmodifiable(keys),
+    baseFret: baseFret,
+    frets: List.unmodifiable((frets ?? const []).map(_parseFret)),
+    fingers: List.unmodifiable((fingers ?? const []).map(_parseFinger)),
+    keys: List.unmodifiable(
+      (attributes.runs['keys'] ?? const []).map(int.parse),
+    ),
     display: singles['display'],
     format: singles['format'],
     copy: singles['copy'],
@@ -225,6 +213,47 @@ ChordDefinition? parseChordDefinition(
     raw: value,
     span: span,
   );
+}
+
+/// Whether [keyword] accepts [value]. A finger that is neither a number nor
+/// a letter is ignored, so any single character stands for a position.
+bool _accepts(String keyword, String value) => switch (keyword) {
+      'base-fret' || 'keys' => _isNumber(value),
+      'frets' =>
+        _mutedRe.hasMatch(value) || _isNumber(value.replaceFirst('-', '')),
+      'fingers' => value.length == 1 || _isNumber(value),
+      _ => true,
+    };
+
+/// Whether [value] is a whole number that an [int] can hold.
+bool _isNumber(String value) =>
+    _numberRe.hasMatch(value) && int.tryParse(value) != null;
+
+/// Reads the attributes after the name, or returns `null` when one of them
+/// is invalid. The last repeat of a keyword wins.
+({Map<String, String> singles, Map<String, List<String>> runs})?
+    _readAttributes(List<String> tokens) {
+  final singles = <String, String>{};
+  final runs = <String, List<String>>{};
+  for (var i = 1; i < tokens.length;) {
+    final word = tokens[i].toLowerCase();
+    if (!_keywords.contains(word)) return null;
+    final singleKey = _singleValueKeywords[word];
+    // A single-value keyword takes the next token, whatever it is.
+    final values = singleKey == null
+        ? _valueRun(tokens, i + 1)
+        : tokens.skip(i + 1).take(1).toList();
+    final key = singleKey ?? word;
+    if (values.isEmpty) return null;
+    if (!values.every((value) => _accepts(key, value))) return null;
+    if (singleKey == null) {
+      runs[key] = values;
+    } else {
+      singles[key] = values.single;
+    }
+    i += 1 + values.length;
+  }
+  return (singles: singles, runs: runs);
 }
 
 /// Reads the chord name from [token], stripping `[...]` brackets that mark
@@ -238,36 +267,35 @@ ChordDefinition? parseChordDefinition(
 }
 
 /// Collects the tokens from [start] up to (not including) the next
-/// keyword, and the index where that run ends.
-({List<String> values, int end}) _valueRun(List<String> tokens, int start) {
-  var end = start;
-  while (
-      end < tokens.length && !_keywords.contains(tokens[end].toLowerCase())) {
-    end++;
-  }
-  return (values: tokens.sublist(start, end), end: end);
-}
+/// keyword.
+List<String> _valueRun(List<String> tokens, int start) => tokens
+    .skip(start)
+    .takeWhile((token) => !_keywords.contains(token.toLowerCase()))
+    .toList();
 
-/// Splits [value] on whitespace, but keeps `"…"`-quoted strings as a
-/// single token so `format "..."` survives.
+/// Splits [value] on whitespace and colons, but keeps `"…"`-quoted strings
+/// as a single token so `format "..."` survives. A backslash gives the
+/// character after it.
 List<String> _tokenize(String value) {
   final out = <String>[];
   var i = 0;
   while (i < value.length) {
     final c = value.codeUnitAt(i);
-    if (_isBlank(c)) {
+    if (_isSeparator(c)) {
       i++;
       continue;
     }
     final read =
         (c == 0x22 || c == 0x27) ? _readQuoted(value, i) : _readBare(value, i);
-    out.add(read.token);
+    out.add(read.token.replaceAllMapped(_escape, (m) => m[1]!));
     i = read.next;
   }
   return out;
 }
 
-bool _isBlank(int c) => c == 0x20 || c == 0x09;
+final RegExp _escape = RegExp(r'\\(.)');
+
+bool _isSeparator(int c) => c == 0x20 || c == 0x09 || c == 0x3A;
 
 /// Reads a quoted token whose opening quote is at [quoteAt]. Backslash
 /// skips the next character; an unterminated quote runs to the end.
@@ -285,26 +313,24 @@ bool _isBlank(int c) => c == 0x20 || c == 0x09;
   );
 }
 
-/// Reads a whitespace-delimited token starting at [start].
+/// Reads the token at [start] that runs to the next separator.
 ({String token, int next}) _readBare(String value, int start) {
   var i = start;
-  while (i < value.length && !_isBlank(value.codeUnitAt(i))) {
+  while (i < value.length && !_isSeparator(value.codeUnitAt(i))) {
     i++;
   }
   return (token: value.substring(start, i), next: i);
 }
 
+/// The number of the fret, or `null` for a string that does not sound.
 int? _parseFret(String s) {
-  if (!_fretRe.hasMatch(s)) return null;
-  if (s == '-' || s == 'x' || s == 'X' || s == 'N') return null;
   final n = int.tryParse(s);
-  if (n == null || n < 0) return null;
-  return n;
+  return n == null || n < 0 ? null : n;
 }
 
 Object? _parseFinger(String s) {
-  if (_fingerMutedRe.hasMatch(s)) return null;
-  if (_fingerNumericRe.hasMatch(s)) return int.parse(s);
+  if (_mutedRe.hasMatch(s)) return null;
+  if (_numberRe.hasMatch(s)) return int.parse(s);
   if (_fingerLetterRe.hasMatch(s)) return s;
   return null;
 }

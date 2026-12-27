@@ -16,22 +16,85 @@ void main() {
     });
 
     test('records muted strings as null', () {
-      const source = '{chord: D frets x x 0 2 3 2}';
+      const source = '{define: D frets x x 0 2 3 2}';
       final song = ChordPro.parseSong(source);
       expect(song.chordDefinitions.single.frets, [null, null, 0, 2, 3, 2]);
-    });
-
-    test('treats {chord: ...} as a {define} alias', () {
-      const source = '{chord: A base-fret 1 frets x 0 2 2 2 0}';
-      final song = ChordPro.parseSong(source);
-      expect(song.chordDefinitions.single.name, 'A');
-      expect(song.chordDefinitions.single.baseFret, 1);
-      expect(song.chordDefinitions.single.frets, [null, 0, 2, 2, 2, 0]);
     });
 
     test('emits a diagnostic for an empty define', () {
       final result = ChordPro.parse('{define:}');
       expect(result.songs.single.chordDefinitions, isEmpty);
+    });
+
+    test('a colon separates words like a space', () {
+      for (final source in [
+        '{define: A5: base-fret 3 frets 0 0 0 0 0 0}',
+        '{define: A5:base-fret:3 frets: 0 0 0 0 0 0}',
+      ]) {
+        final def = ChordPro.parseSong(source).chordDefinitions.single;
+        expect(def.name, 'A5');
+        expect(def.baseFret, 3);
+        expect(def.frets, hasLength(6));
+      }
+    });
+
+    test('a backslash gives the next character', () {
+      const source = r'{define: A format "a \"b\" \%{root}"}';
+      expect(
+        ChordPro.parseSong(source).chordDefinitions.single.format,
+        'a "b" %{root}',
+      );
+    });
+
+    test('an invalid definition is reported and left out', () {
+      for (final body in [
+        'D5 frets 0 0 0 0 0 0 nonsense',
+        'D5 nonsense',
+        'D5 frets',
+        'D5 frets 0 0 0 0 0 0 fingers 1 2',
+        'D5 copy Am fingers',
+        'D5 keys',
+        'D5 keys 0 4 z',
+        'D5 base-fret x',
+        'D5 base-fret 99999999999999999999',
+        'D5 keys 99999999999999999999',
+        'D5 frets 99999999999999999999',
+        'D5 fingers 99999999999999999999',
+        'D5 base-fret',
+        'D5 copy',
+        'D5 display',
+        'D5 frets 0 0 0 0 0 0 diagram',
+        '[D5] frets 0 0 0 0 0 0',
+      ]) {
+        final result = ChordPro.parse('{define: $body}');
+        expect(result.songs.single.chordDefinitions, isEmpty, reason: body);
+        expect(
+          result.diagnostics.map((d) => d.code),
+          [DiagnosticCode.malformedChordDefinition],
+          reason: body,
+        );
+        expect(result.songs.single.directives, hasLength(1), reason: body);
+      }
+    });
+
+    test('base-fret 0 is 1', () {
+      final song = ChordPro.parseSong('{define: C base-fret 0 frets 0 1 0 2}');
+      expect(song.chordDefinitions.single.baseFret, 1);
+    });
+
+    test('the last repeat of an attribute wins', () {
+      final song =
+          ChordPro.parseSong('{define: C frets 0 0 0 0 frets 1 1 1 1}');
+      expect(song.chordDefinitions.single.frets, [1, 1, 1, 1]);
+    });
+
+    test('the number of frets is the number of strings', () {
+      final result = ChordPro.parse(
+        '{define: C frets 0 0 0 3 fingers 0 0 0 3}\n'
+        '{define: X copy Am fingers 1 2 3 4 5 6}',
+      );
+      expect(result.songs.single.chordDefinitions, hasLength(2));
+      expect(result.diagnostics, isEmpty);
     });
   });
 

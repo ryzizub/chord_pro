@@ -11,10 +11,6 @@ void main() {
     });
 
     test('format attribute (verbatim quoted string)', () {
-      // Format strings with %{...} substitutions are documented as
-      // passed through verbatim; the test value here avoids a literal
-      // `}` because the directive parser closes on the first
-      // unescaped `}` — a separate concern, not chord-definition.
       final song = ChordPro.parseSong(
         '{define: G format "X<sup>maj7</sup>"}',
       );
@@ -71,16 +67,11 @@ void main() {
       );
     });
 
-    test('bracketed name is transposable, attrs ignored', () {
-      final song = ChordPro.parseSong(
-        '{define: [Cmaj7] base-fret 8 frets 8 10 9 9 8 8}',
-      );
+    test('bracketed name is transposable', () {
+      final song = ChordPro.parseSong('{define: [Cmaj7]}');
       final def = song.chordDefinitions.single;
       expect(def.name, 'Cmaj7');
       expect(def.isTransposable, isTrue);
-      // Attributes are discarded for transposable definitions.
-      expect(def.frets, isEmpty);
-      expect(def.fingers, isEmpty);
     });
 
     test('bare define (just name) registers the chord (5.989)', () {

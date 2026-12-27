@@ -34,6 +34,21 @@
   `nocenter`, it is `0`. Compare `ImageDirective.border`, `center` and the
   `attributes` maps with `1` where you compared them with `''`.
   Spec: <https://www.chordpro.org/chordpro/directives-image/>
+* A `{chord}` is a line where it stands in the song, of the new kind
+  `LineKind.chordDiagrams`, and no longer an entry of
+  `Song.chordDefinitions`. Read it from `Line.chordDiagrams`, and add the
+  case to an exhaustive `switch` over `LineKind`. `{chord}` directives that
+  follow each other share one line.
+  Spec: <https://www.chordpro.org/chordpro/directives-chord/>
+* An invalid `{define}` or `{chord}` is reported as
+  `malformedChordDefinition` and left out, for example with an unknown
+  attribute, without a value, with fewer `fingers` than `frets`, or with
+  attributes after a name in brackets. It used to give a wrong diagram. It
+  is still in `Song.directives`.
+  Spec: <https://www.chordpro.org/chordpro/directives-define/>
+* `ChordDefinition.format` has no backslash before `%{…}` any more:
+  `format "\%{root}"` gives `%{root}`. Remove your own unescaping.
+  Spec: <https://www.chordpro.org/chordpro/directives-define/>
 
 ### New
 
@@ -73,6 +88,10 @@
   file name stays.
   Spec: <https://www.chordpro.org/chordpro/directives-image/>
 * `{grid}` turns the diagrams on, like `{g}` and `{diagrams}`.
+* A colon after the name in a `{define}` separates, so
+  `{define: A5: frets …}` defines `A5` and not `A5:`.
+* A `{define}` with a repeated attribute keeps the last one. The values of
+  both were joined into one list.
   Spec: <https://www.chordpro.org/chordpro/directives-grid_legacy/>
 * `{diagrams: none}` and `{diagrams: null}` turn the diagrams off, and a
   later `{diagrams: on}` keeps the position that was given before.

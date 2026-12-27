@@ -38,7 +38,7 @@ enum DiagnosticCode {
   /// `settings.strict` is on and the song declares no `{key}`.
   missingKey,
 
-  /// A `{define}` / `{chord}` body could not be parsed.
+  /// The body of a `{define}` or `{chord}` is not a valid chord definition.
   malformedChordDefinition,
 
   /// An `{image}` directive carried no body.

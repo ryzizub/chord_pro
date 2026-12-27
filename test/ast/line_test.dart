@@ -72,5 +72,19 @@ void main() {
       expect(line.isColumns, isTrue);
       expect(line.isLayoutBreak, isFalse);
     });
+
+    test('a line of chord diagrams', () {
+      Line lineOf(String source) =>
+          ChordPro.parseSong(source).sections.first.lines.first;
+      final line = lineOf('{chord: Am}');
+      expect(line.kind, LineKind.chordDiagrams);
+      expect(line.isChordDiagrams, isTrue);
+      expect(line.isColumns, isFalse);
+      expect(line, lineOf('{chord: Am}'));
+      expect(line.hashCode, lineOf('{chord: Am}').hashCode);
+      expect(line, isNot(lineOf('{chord: Bm}')));
+      expect(line.chordDiagrams.clear, throwsUnsupportedError);
+      expect(lineOf('[Am]a').chordDiagrams, isEmpty);
+    });
   });
 }

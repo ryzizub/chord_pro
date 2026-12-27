@@ -35,6 +35,8 @@ for (final section in song.sections) {
         print('break: ${line.layoutBreak}');
       case LineKind.columns:
         print('columns from here on: ${line.columns}');
+      case LineKind.chordDiagrams:
+        print('diagrams: ${line.chordDiagrams.map((c) => c.name)}');
     }
   }
 }
