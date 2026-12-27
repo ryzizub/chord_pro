@@ -222,6 +222,24 @@ void main() {
         expect(_chords(song.resolved()), equals(['G#']));
         expect(_chords(song.resolved(forceCommonKeys: true)), equals(['Ab']));
       });
+
+      test('by the common key also when a letter asks for the other one', () {
+        final song = ChordPro.parseSong(
+          '{key: C}\n{transpose: 3s}\n[C]la [G/B]la',
+        );
+        expect(_chords(song.resolved()), equals(['D# A#/D']));
+        expect(
+          _chords(song.resolved(forceCommonKeys: true)),
+          equals(['Eb Bb/D']),
+        );
+      });
+
+      test('from the chord for a bass in a song without a key', () {
+        final song = ChordPro.parseSong(
+          '[C/E]la\n{transpose: -1}\n[C/E]la\n{transpose: 2}\n[C/E]la',
+        );
+        expect(_chords(song.resolved()), equals(['C/E', 'B/D#', 'C#/E#']));
+      });
     });
 
     group('gives the metadata', () {
@@ -476,6 +494,26 @@ void main() {
         _recalled(song.resolved(decapo: true)),
         equals([
           ['D'],
+        ]),
+      );
+    });
+
+    test('is named by the key with the capo and the letter', () {
+      final song = ChordPro.parseSong('''
+{key: Am}
+{soc}
+[Am]one [E/G#]two [F]three
+{eoc}
+{capo: 3}
+{chorus}
+{transpose: 1s}
+{chorus}
+''');
+      expect(
+        _recalled(song.resolved(decapo: true)),
+        equals([
+          ['Cm G/B Ab'],
+          ['C#m G#/C A'],
         ]),
       );
     });
