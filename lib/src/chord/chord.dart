@@ -65,8 +65,10 @@ class Chord {
   /// Dutch name (`Cis`, `Es`, `Bes`) or as the German `H`. What follows it is
   /// free as long as every word in it belongs to a chord name (`m`, `maj`,
   /// `sus`, `dim`, `alt`, …) or stands in parentheses. So `C7(b9)` and `G x2`
-  /// are chords, while `Chorus`, `D.C.` and `Bis` are not. A `/` part that is
-  /// no note leaves [bass] `null` but stays in [raw].
+  /// are chords, while `Chorus`, `D.C.` and `Bis` are not. Neither is a text
+  /// with more than one chord, such as `G C` or `G (C)`. A `/` part that looks
+  /// like no note, such as the one of `C/riff`, leaves [bass] `null` but stays
+  /// in [raw].
   ///
   /// When [notesMode] is `true` (mirrors the `settings.notes` config option),
   /// lowercase `a`–`h` are accepted as letter-system root notes in addition to
@@ -81,6 +83,8 @@ class Chord {
     if (raw == 'NC' || raw == 'N.C.' || raw == 'N.C') {
       return Chord(system: ChordSystem.letter, root: raw, raw: raw);
     }
+
+    if (_hasChordInParentheses(raw, notesMode: notesMode)) return null;
 
     // The bass is what follows the last `/` (Parser.pm:216), so that the
     // `/9` of `C6/9` stays a part of the chord.
@@ -97,20 +101,8 @@ class Chord {
       }
     }
 
-    final chord = _parseSimple(raw, notesMode: notesMode);
-    if (chord != null) return chord;
-
-    // A `/` part that is no bass, such as `C/x`. With a chord in it, as in
-    // `C/G D`, the text is more than one chord.
-    final end = raw.indexOf('/');
-    if (end <= 0) return null;
-    final hasChord = raw.substring(end).split(_partSeparator).any((part) {
-      final chord = _parseBass(part, notesMode: notesMode);
-      return chord != null && _isLetter(chord);
-    });
-    if (hasChord) return null;
-    return _parseSimple(raw.substring(0, end), notesMode: notesMode)
-        ?._withBass(null, raw);
+    return _parseSimple(raw, notesMode: notesMode) ??
+        _parseBeforeSlash(raw, notesMode: notesMode);
   }
 
   Chord _withBass(Chord? bass, String raw) => Chord(
@@ -193,8 +185,8 @@ class Chord {
 
   Chord? _respelledBass(Spelling spelling, NoteName? root, NoteName? newRoot) {
     final bass = this.bass;
-    final note = bass == null ? null : _noteOf(bass.raw);
     // A bass that is a chord of its own (`D/Am7`) has a root to name.
+    final note = bass == null || !_isNote(bass) ? null : _noteOf(bass.root);
     if (bass == null || note == null) return bass?._respelled(spelling);
     final newNote = root == null || newRoot == null
         ? spelling.loneBass(note)
@@ -204,8 +196,13 @@ class Chord {
             newRoot: newRoot,
             isAugmented: _isAugmented,
           );
-    final name = _inCaseOf(bass.raw, newNote);
-    return Chord(system: bass.system, root: name, raw: name);
+    final name = _inCaseOf(bass.root, newNote);
+    return Chord(
+      system: bass.system,
+      root: name,
+      extension: bass.extension,
+      raw: '$name${bass.extension ?? ''}',
+    );
   }
 
   bool get _isDiminished =>
@@ -298,10 +295,16 @@ const Map<String, String> _forceCommonKeys = {
 bool _isLetter(Chord chord) => chord.system == ChordSystem.letter;
 
 /// The chord `/B`: a [bass] that is a plain note, and nothing above it.
-Chord? _rootless(Chord bass, String raw) =>
-    _isLetter(bass) && bass.raw == bass.root
-        ? Chord(system: bass.system, root: '', bass: bass, raw: raw)
-        : null;
+Chord? _rootless(Chord bass, String raw) => _isLetter(bass) && _isNote(bass)
+    ? Chord(system: bass.system, root: '', bass: bass, raw: raw)
+    : null;
+
+/// Whether [bass] is a plain note, at most with a remark after it: `B x2`.
+bool _isNote(Chord bass) =>
+    bass.quality == null && !_chordSuffix.hasMatch(bass.extension ?? '');
+
+/// The start of what makes a chord of a note: `7`, `b9` or `M7`, but not `x2`.
+final RegExp _chordSuffix = RegExp(r'^(?!\d*x)[\p{L}\p{N}#♯♭]', unicode: true);
 
 /// Parses the part after the `/`: a note in either case, or a chord.
 Chord? _parseBass(String text, {required bool notesMode}) {
@@ -354,7 +357,43 @@ String? _separateFromRoot(String root, String? extension) {
   );
 }
 
-final RegExp _partSeparator = RegExp(r'[/\s]+');
+/// Parses a chord with a `/` part that is no bass, such as `C/x`.
+///
+/// Returns `null` when that part may hold a chord, as in `C/G D`, or in `D/F#G`
+/// where it cannot be read. Only the root would move then.
+Chord? _parseBeforeSlash(String text, {required bool notesMode}) {
+  final end = text.indexOf('/');
+  if (end <= 0) return null;
+  final rest = text.substring(end);
+  if (_noteLike.hasMatch(rest)) return null;
+  final hasChord = rest.split(_partSeparator).any((part) {
+    final chord = _parseBass(part, notesMode: notesMode);
+    return chord != null && _isLetter(chord);
+  });
+  if (hasChord) return null;
+  return _parseSimple(text.substring(0, end), notesMode: notesMode)
+      ?._withBass(null, text);
+}
+
+/// Whether [text] has a second chord in parentheses, as `G (C)` has.
+bool _hasChordInParentheses(String text, {required bool notesMode}) =>
+    _parentheses.allMatches(text).any(
+          (group) => group[1]!.split(_partSeparator).any((part) {
+            if (_alteration.hasMatch(part)) return false;
+            final chord = _parseSimple(part, notesMode: notesMode);
+            return chord != null && _isLetter(chord);
+          }),
+        );
+
+final RegExp _parentheses = RegExp(r'\(([^()]*)\)');
+
+/// `b5` or `#9`, which is no chord `b` in notes mode.
+final RegExp _alteration = RegExp(r'^[#b♯♭]\d');
+
+final RegExp _partSeparator = RegExp(r'[^\p{L}\p{N}#♯♭]+', unicode: true);
+
+/// A letter that names a note, or one with an accidental: `F#g`.
+final RegExp _noteLike = RegExp(r'[A-H]|\p{L}[#♯♭]', unicode: true);
 
 final RegExp _leadingAlteration = RegExp(r'^[#b♯♭]+\d*');
 

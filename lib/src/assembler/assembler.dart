@@ -14,6 +14,7 @@ import 'package:chord_pro/src/directive/directive.dart';
 import 'package:chord_pro/src/directive/directive_parser.dart';
 import 'package:chord_pro/src/directive/image_directive.dart';
 import 'package:chord_pro/src/directive/kv_parser.dart';
+import 'package:chord_pro/src/inline/inline_token.dart';
 import 'package:chord_pro/src/inline/inline_tokenizer.dart';
 import 'package:chord_pro/src/source/preprocessor.dart';
 import 'package:chord_pro/src/source/raw_line.dart';
@@ -92,6 +93,10 @@ class _Assembler {
   List<Section> sections = <Section>[];
   List<ChordDefinition> chordDefs = <ChordDefinition>[];
   PitchRecorder pitch = PitchRecorder();
+  // The brackets of the current song that were reported as no chord.
+  Set<String> unknownChords = <String>{};
+  // The line being added.
+  RawLine current = const RawLine(number: 1, text: '');
   _OpenSection? open;
   // Set when a `start_of_X-selector(!)` directive doesn't apply for the
   // current selector set: every line until the matching `end_of_X` is
@@ -124,6 +129,7 @@ class _Assembler {
 
   void addLine(RawLine line) {
     if (line.isFileComment) return;
+    current = line;
 
     final directive = parseDirectiveLine(line);
 
@@ -148,6 +154,24 @@ class _Assembler {
       );
     }
     open!.addLine(line);
+    _checkChords(open!.lastTokens);
+  }
+
+  /// Reports each bracket in [tokens] that is no chord (Song.pm:3071).
+  void _checkChords(List<InlineToken> tokens) {
+    for (final token in tokens.whereType<ChordToken>()) {
+      final text = token.raw;
+      if (token.chords.isNotEmpty || _expectedText.hasMatch(text)) continue;
+      if (!unknownChords.add(text)) continue;
+      diagnostics.add(
+        Diagnostic(
+          severity: DiagnosticSeverity.warning,
+          code: DiagnosticCode.unknownChord,
+          message: 'Unknown chord "$text". Write [*$text] for a text.',
+          span: token.span,
+        ),
+      );
+    }
   }
 
   /// Flushes all per-song state into a [Song]. New per-song state must be
@@ -199,6 +223,7 @@ class _Assembler {
     sections = <Section>[];
     chordDefs = <ChordDefinition>[];
     pitch = PitchRecorder();
+    unknownChords = <String>{};
   }
 
   void _closeSuppressedAtEndOfSong() {
@@ -455,11 +480,9 @@ class _Assembler {
 
     final commentStyle = _commentStyleOf(name);
     if (commentStyle != null) {
-      _looseSection(directive.span).addCommentLine(
-        text: directive.value ?? '',
-        style: commentStyle,
-        span: directive.span,
-      );
+      final section = _looseSection(directive.span)
+        ..addCommentLine(directive, commentStyle, source: current);
+      _checkChords(section.lastTokens);
       return;
     }
 
@@ -898,12 +921,37 @@ class _OpenSection {
     }
   }
 
-  void addCommentLine({
-    required String text,
-    required CommentStyle style,
-    required SourceSpan span,
+  /// The tokens of the line that was added last.
+  List<InlineToken> get lastTokens => _lines.last.tokens;
+
+  /// Adds the comment [directive], which stands in the line [source].
+  void addCommentLine(
+    Directive directive,
+    CommentStyle style, {
+    required RawLine source,
   }) {
-    _lines.add(Line.comment(comment: text, commentStyle: style, span: span));
+    final text = directive.value ?? '';
+    // The value stands after the name, which may hold the same letters.
+    final head = _directiveHead.matchAsPrefix(
+      source.text,
+      directive.span.column,
+    );
+    final start = source.text.indexOf(text, head!.end);
+    _lines.add(
+      Line.comment(
+        comment: text,
+        commentStyle: style,
+        tokens: text.isEmpty
+            ? const []
+            : tokenizeComment(
+                source,
+                start: start,
+                end: start + text.length,
+                notesMode: notesMode,
+              ),
+        span: directive.span,
+      ),
+    );
   }
 
   void addImageLine({
@@ -1071,3 +1119,10 @@ String _applyPreprocessors(String source, List<Preprocessor> preprocessors) {
   }
   return result.toString();
 }
+
+/// The name and the selector of a directive after its `{`.
+final RegExp _directiveHead = RegExp(r'\s*[^:\s}]+');
+
+/// A bracket that is no chord on purpose: a rest (`n.c.`) or one with a
+/// metadata substitution in it (`%{key}`).
+final RegExp _expectedText = RegExp(r'^n\.?c\.?$|%\{', caseSensitive: false);

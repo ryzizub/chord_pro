@@ -7,10 +7,14 @@ import 'package:chord_pro/src/ast/song_pitch.dart';
 import 'package:chord_pro/src/ast/titles_alignment.dart';
 import 'package:chord_pro/src/chord/chord.dart';
 import 'package:chord_pro/src/chord/chord_definition.dart';
+import 'package:chord_pro/src/chord/chord_text.dart';
 import 'package:chord_pro/src/chord/key_name.dart';
 import 'package:chord_pro/src/chord/note_name.dart';
 import 'package:chord_pro/src/directive/directive.dart';
+import 'package:chord_pro/src/directive/image_directive.dart';
 import 'package:chord_pro/src/inline/inline_token.dart';
+import 'package:chord_pro/src/inline/inline_tokenizer.dart';
+import 'package:chord_pro/src/source/raw_line.dart';
 import 'package:chord_pro/src/source/source_span.dart';
 import 'package:chord_pro/src/util/equality.dart';
 
@@ -161,7 +165,9 @@ class Song {
       sections: List.unmodifiable(
         sections.map((section) => _transposeSection(section, move)),
       ),
-      chordDefinitions: chordDefinitions,
+      chordDefinitions: List.unmodifiable(
+        chordDefinitions.map((chord) => _transposeDefinition(chord, move)),
+      ),
       formatting: formatting,
       tocSuppressed: tocSuppressed,
       titlesAlignment: titlesAlignment,
@@ -237,22 +243,98 @@ Section _transposeSection(Section section, _MoveChord move) => Section(
     );
 
 Line _transposeLine(Line line, _MoveChord move) {
-  if (line.kind != LineKind.structured) return line;
-  return Line(
-    tokens: List.unmodifiable(
-      line.tokens.map((token) => _transposeToken(token, line.span, move)),
-    ),
-    span: line.span,
+  Chord moveHere(Chord chord) => move(chord, line.span);
+  final tokens = List<InlineToken>.unmodifiable(
+    line.tokens.map((token) => _transposeToken(token, moveHere)),
+  );
+  switch (line.kind) {
+    case LineKind.structured:
+      return Line(tokens: tokens, span: line.span);
+    case LineKind.comment:
+      return Line.comment(
+        comment: _commentWith(tokens, line),
+        commentStyle: line.commentStyle!,
+        tokens: tokens,
+        span: line.span,
+      );
+    case LineKind.image:
+      return Line.image(
+        image: _transposeImage(line.image!, moveHere),
+        span: line.span,
+      );
+    case LineKind.verbatim:
+    case LineKind.layoutBreak:
+    case LineKind.columns:
+      return line;
+  }
+}
+
+InlineToken _transposeToken(InlineToken token, Chord Function(Chord) move) {
+  if (token is! ChordToken) return token;
+  final chords = List<Chord>.unmodifiable(token.chords.map(move));
+  if (listEquals(chords, token.chords)) return token;
+  return ChordToken(
+    raw: replaceChords(token.raw, token.chords, chords),
+    chord: token.chord == null ? null : chords.single,
+    chords: chords,
+    span: token.span,
   );
 }
 
-InlineToken _transposeToken(
-  InlineToken token,
-  SourceSpan line,
+/// The text of the comment [line] with the brackets of its new [tokens].
+String _commentWith(List<InlineToken> tokens, Line line) {
+  final text = line.comment!;
+  // The spans of the tokens are places in the source, so that the places in
+  // the text have to be read again.
+  final brackets = tokenizeComment(RawLine(number: 0, text: text))
+      .whereType<ChordToken>()
+      .toList(growable: false);
+  final moved = tokens.whereType<ChordToken>().toList(growable: false);
+  if (brackets.length != moved.length) return text;
+  final out = StringBuffer();
+  var from = 0;
+  for (final (index, bracket) in brackets.indexed) {
+    final start = bracket.span.column;
+    out
+      ..write(text.substring(from, start))
+      ..write(moved[index].raw);
+    from = start + bracket.raw.length;
+  }
+  out.write(text.substring(from));
+  return out.toString();
+}
+
+/// Moves the chord of an `{image: chord="[C]"}`. One without brackets is not
+/// transposed (Song.pm:2139).
+ImageDirective _transposeImage(
+  ImageDirective image,
+  Chord Function(Chord) move,
+) {
+  final name = _transposableName.firstMatch(image.chord ?? '')?[1];
+  final chord = name == null ? null : Chord.tryParse(name);
+  if (chord == null) return image;
+  return imageDirectiveOf(
+    Map.unmodifiable({...image.attributes, 'chord': '[${move(chord).raw}]'}),
+    span: image.span,
+  );
+}
+
+final RegExp _transposableName = RegExp(r'^\[(.*)\]$');
+
+/// Moves a definition of a chord in brackets, `{define: [C]}`. Any other one
+/// is not transposed (`directives-define/`).
+ChordDefinition _transposeDefinition(
+  ChordDefinition definition,
   _MoveChord move,
 ) {
-  final chord = token is ChordToken ? token.chord : null;
-  if (chord == null) return token;
-  final moved = move(chord, line);
-  return ChordToken(raw: moved.raw, chord: moved, span: token.span);
+  final chord =
+      definition.isTransposable ? Chord.tryParse(definition.name) : null;
+  if (chord == null) return definition;
+  final name = move(chord, definition.span).raw;
+  return ChordDefinition(
+    name: name,
+    raw: definition.raw.replaceFirst('[${definition.name}]', '[$name]'),
+    span: definition.span,
+    isTransposable: true,
+  );
 }

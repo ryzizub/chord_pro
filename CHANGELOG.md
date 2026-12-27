@@ -4,8 +4,9 @@
 
 * `Chord.tryParse` returns `null` for a word that only starts like a chord, such
   as `Chorus`, `Verse`, `D.C.` or `Bis`, so `ChordToken.chord` is `null` for
-  `[Chorus]`. Show `ChordToken.raw` when `chord` is `null`. A bracket that holds
-  several chords, such as `[G C]`, is no longer read as its first chord either.
+  `[Chorus]`. Show `ChordToken.raw` when `chord` is `null`. A text that holds
+  several chords, such as `G C`, is no longer read as its first chord either.
+  Read them from the new `ChordToken.chords`.
   Spec: <https://www.chordpro.org/chordpro/chordpro-chords/>
 * A chord of only a bass, such as `/B`, is now a `Chord` with an empty `root`.
   Check `Chord.isRootless` before you use `Chord.root`.
@@ -27,8 +28,12 @@
   the new `key` argument.
 * `Song.transposed` keeps `Metadata.transpose`. It used to reset it to 0 while
   the `{transpose}` of the song still applied.
-* `DiagnosticCode` has the new value `invalidKey`. Add a case for it to any
-  exhaustive `switch`.
+* `Line.tokens` of a comment line has its text, chords and annotations. It used
+  to be empty. Check `Line.kind`, and not whether there are tokens, to tell a
+  lyric line from a comment.
+* `DiagnosticCode` has the new values `invalidKey` and `unknownChord`. Add a
+  case for each to any exhaustive `switch`. A song with a bracket that is no
+  chord, such as `[Chorus]`, now has a diagnostic.
 
 ### New
 
@@ -40,6 +45,10 @@
   Spec: <https://www.chordpro.org/chordpro/keys_and_transpositions/>
 * `Chord.transpose` takes the `key` that the chord stands in and names the new
   chord by it.
+* `ChordToken.chords` lists every chord of a bracket: two for `[G C]`, one for
+  `[(C)]` and `[<b>C</b>]`, none for `[Chorus]`.
+* A bracket that is neither a chord nor an annotation is reported as
+  `DiagnosticCode.unknownChord`, once for each text in a song.
 * A `{key}` that names no key (`{key: Chorus}`), or one in lower case
   (`{key: am}`), is reported as `DiagnosticCode.invalidKey`.
 * `Chord.isRootless` tells a chord of only a bass (`/B`) from other chords.
@@ -61,6 +70,17 @@
 * `C6/9` keeps the whole `6/9` in `Chord.extension`, and `Co7` has the quality
   `o`.
 * `Bbb5` up two semitones is `C(b5)`, not `Cb5`, which is another chord.
+* Chords in a comment move with the song: `{comment: Intro [C]}`, and the same
+  in `{comment_italic}`, `{comment_box}`, `{highlight}` and the short forms.
+* Chords in markup or in parentheses move, and so does every chord of a bracket
+  with more than one: `[<b>C</b>]`, `[(C)]`, `[C-G]`, `[Am riff]`.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-markup/>
+* `{define: [C]}`, `{chord: [C]}` and `{image: chord="[C]"}` move with the song,
+  as the brackets ask for. Without brackets they stay.
+  Spec: <https://www.chordpro.org/chordpro/directives-define/>
+* `%{artist}` in a lyric line stays a part of its `TextToken`. It used to be
+  read as the directive `{artist}`.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-configuration-format-strings/>
 * A key in lower case or with a mode (`am`, `D dorian`) moves with the chords.
 
 ## 0.9.0

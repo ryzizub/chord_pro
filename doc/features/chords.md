@@ -24,7 +24,31 @@ Chord.tryParse('Chorus'); // null
 Chord.tryParse('D.C.'); // null
 ```
 
-A bracketed word gives a `ChordToken` whose `chord` is `null`. Its text is in `raw`, and it does not change when the song is transposed.
+A bracketed word gives a `ChordToken` whose `chord` is `null`. Its text is in `raw`, and it does not change when the song is transposed. It is reported as `DiagnosticCode.unknownChord`; write `[*Chorus]` for a text.
+
+## Brackets with more than a chord
+
+`chords` lists every chord in a bracket, and `raw` keeps the text around them:
+
+```dart
+final song = ChordPro.parseSong('[<b>(C)</b>] [G - D7] [Am riff]');
+final brackets = song.sections.first.lines.first.tokens.whereType<ChordToken>();
+brackets.map((bracket) => bracket.chords); // (C), (G, D7), (Am)
+```
+
+`chord` is the only chord of the bracket, or `null` when there are more.
+
+Next to another word, a chord counts only when it cannot be a word or the name of a part. `[C stop]`, `[A tempo]` and `[Teil A/B]` have no chord. Neither has `[Verse A: Am F]`: the `A` may be a label, so the whole bracket stays as written. Words in parentheses are free: `[C (stop)]` has one. A bracket with a part that looks like a chord and cannot be read, such as `[Am/F#G]`, has none, so that a transposition never moves half of it.
+
+## Chords in comments
+
+The `tokens` of a comment line hold its text and its chords, and `comment` is the whole text:
+
+```dart
+final line = ChordPro.parseSong('{comment: Intro [C]}').sections.first.lines.first;
+line.comment; // Intro [C]
+line.tokens; // TextToken(Intro ), ChordToken(C)
+```
 
 ## A bass without a chord
 
