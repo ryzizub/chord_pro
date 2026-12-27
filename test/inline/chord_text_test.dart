@@ -40,6 +40,20 @@ const _joints = [
   ('(', ')(', ')'), ('', '(', ')'), ('', ' (', ')'), ('(', ') (', ')'),
 ];
 
+/// What [_chordsOf] gives when none of [brackets] has a chord.
+Map<String, String> _allEmpty(Iterable<String> brackets) =>
+    {for (final bracket in brackets) bracket: ''};
+
+/// What is reported for [bracket].
+List<DiagnosticCode> _codes(String bracket) => [
+      for (final diagnostic in ChordPro.parse('[$bracket]').diagnostics)
+        diagnostic.code,
+    ];
+
+/// Words of 40 letters that may be read as chords in many ways.
+final Iterable<String> _wordsOfNotes = ['Ay', 'Hy', 'AyA', 'A+y', 'BaG']
+    .map((part) => (part * 20).substring(0, 40));
+
 const _parts = [
   'C', 'Am7', 'Eb', 'C6/9', 'G7(b9)', 'C/E', 'Am7/G', 'D/F#', 'Ab/C', //
   'C/E7', 'F#m7b5/E', 'G/x',
@@ -114,7 +128,10 @@ void main() {
         'Am D.C.': 'Am',
         'Am CODA': 'Am',
         'riff Esaug': 'Esaug',
-        'Cis F hold': 'Cis F',
+        'Cis Fm hold': 'Cis Fm',
+        'G Am riff': 'G Am',
+        'G C x2 Am riff': 'G C Am',
+        'A-Dur Hm': 'A-Dur Hm',
         'Es As (hold)': 'Es As',
         'G7 Amen': 'G7',
         'G7 Capo3': 'G7',
@@ -134,7 +151,7 @@ void main() {
       ];
       expect(
         _chordsOf(brackets),
-        equals({for (final bracket in brackets) bracket: ''}),
+        equals(_allEmpty(brackets)),
       );
       expect(_bracket('C stop').chord, isNull);
     });
@@ -148,8 +165,29 @@ void main() {
       ];
       expect(
         _chordsOf(brackets),
-        equals({for (final bracket in brackets) bracket: ''}),
+        equals(_allEmpty(brackets)),
       );
+    });
+
+    test('is empty when a bare letter next to a word may be a label', () {
+      final brackets = [
+        'E-Bow Hm', 'A-Teil: Hm', 'Hm Part-B', '(E-Bow Hm)', //
+        'Verse A: Am F', 'A tempo Hm', 'Am C riff', 'Teil A/B Hm',
+        'B2 – Part Hm',
+      ];
+      expect(
+        _chordsOf(brackets),
+        equals(_allEmpty(brackets)),
+      );
+      expect(_codes('Verse A: Am F'), equals([DiagnosticCode.unknownChord]));
+    });
+
+    test('is quick for words made of note letters', () {
+      // Each more `Ay` once doubled the time: 2 s for one word of 40 letters.
+      final source = _wordsOfNotes.map((word) => '[$word]').join('\n') * 20;
+      final watch = Stopwatch()..start();
+      ChordPro.parseSong(source);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
     });
 
     test('is empty for a name that markup splits', () {

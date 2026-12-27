@@ -38,7 +38,7 @@ brackets.map((bracket) => bracket.chords); // (C), (G, D7), (Am)
 
 `chord` is the only chord of the bracket, or `null` when there are more.
 
-Next to another word, a chord counts only when it cannot be a word or the name of a part. `[C stop]`, `[A tempo]` and `[Teil A/B]` have no chord. Words in parentheses are free: `[C (stop)]` has one. A bracket with a part that looks like a chord and cannot be read, such as `[Am/F#G]`, has none, so that a transposition never moves half of it.
+Next to another word, a chord counts only when it cannot be a word or the name of a part. `[C stop]`, `[A tempo]` and `[Teil A/B]` have no chord. Neither has `[Verse A: Am F]`: the `A` may be a label, so the whole bracket stays as written. Words in parentheses are free: `[C (stop)]` has one. A bracket with a part that looks like a chord and cannot be read, such as `[Am/F#G]`, has none, so that a transposition never moves half of it.
 
 ## Chords in comments
 

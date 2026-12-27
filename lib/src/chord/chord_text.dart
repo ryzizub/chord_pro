@@ -118,6 +118,13 @@ class _ChordScanner {
   /// For each word that is no chord whether it stands in parentheses.
   final _others = <bool>[];
 
+  /// For each bare letter next to a word, which may be the label of a part
+  /// (`Verse A`, `E-Bow`), whether it stands in parentheses.
+  final _labels = <bool>[];
+
+  /// What stands before the current index, with only spaces and dashes between.
+  _Neighbour _before = _Neighbour.other;
+
   /// Whether a word seems to have chords that cannot be read.
   bool _isUnreadable = false;
 
@@ -128,12 +135,12 @@ class _ChordScanner {
     if (_chords.isEmpty) return _others.isEmpty ? _degrees : const [];
     // A remark in parentheses says nothing about the chord before it.
     final hasChordOutside = _chords.any((chord) => !chord.isInParentheses);
-    final hasOtherWords =
-        hasChordOutside ? _others.contains(false) : _others.isNotEmpty;
+    bool counts(List<bool> words) =>
+        hasChordOutside ? words.contains(false) : words.isNotEmpty;
     // `As` and `Go` are words or chords there, and only one of them moves.
     final isAboutChords = _chords.any((chord) => _isClear(chord.part.chord)) &&
         !_chords.any((chord) => _isLikeAWord(chord.part.chord));
-    if (hasOtherWords && !isAboutChords) return const [];
+    if (counts(_labels) || counts(_others) && !isAboutChords) return const [];
     return [for (final chord in _chords) chord.part];
   }
 
@@ -147,6 +154,7 @@ class _ChordScanner {
       } else if (_separator.hasMatch(text[i])) {
         if (text[i] == '(') depth++;
         if (text[i] == ')') depth--;
+        if (!_joint.hasMatch(text[i])) _before = _Neighbour.other;
         i++;
       } else {
         i = _readOther(i, isInParentheses: depth > 0);
@@ -171,6 +179,10 @@ class _ChordScanner {
         // `N.C.` between chords is a rest.
         _chords.add((part: part, isInParentheses: isInParentheses));
       }
+      _addNeighbour(
+        _isClear(chord) ? _Neighbour.other : _Neighbour.bareName,
+        isInParentheses: isInParentheses,
+      );
       return end;
     }
     return null;
@@ -198,7 +210,12 @@ class _ChordScanner {
     final separator = text.indexOf(_separator, start);
     final end = separator < 0 ? text.length : separator;
     final word = text.substring(start, end);
-    if (_isWord(word)) _others.add(isInParentheses);
+    final isWord = _isWord(word);
+    if (isWord) _others.add(isInParentheses);
+    _addNeighbour(
+      isWord ? _Neighbour.word : _Neighbour.other,
+      isInParentheses: isInParentheses,
+    );
     final isAfterSlash = start > 1 &&
         text[start - 1] == '/' &&
         !_separator.hasMatch(text[start - 2]);
@@ -206,6 +223,14 @@ class _ChordScanner {
         isAfterSlash && _noteLetter.hasMatch(word) ||
         _hasChordInside(word);
     return end;
+  }
+
+  void _addNeighbour(_Neighbour next, {required bool isInParentheses}) {
+    final both = {_before, next};
+    if (both.containsAll(const [_Neighbour.word, _Neighbour.bareName])) {
+      _labels.add(isInParentheses);
+    }
+    _before = next;
   }
 
   /// Whether [word] is no chord but seems to hold one: `F#G`, `riff!Am7`.
@@ -216,24 +241,43 @@ class _ChordScanner {
 
   bool _looksLikeChord(String word) {
     if (word.isEmpty || word.length > _longestName) return false;
-    if (_isChord(word)) return true;
-    for (var i = 1; i < word.length; i++) {
-      final startsWithChord = _isChord(word.substring(0, i));
-      // `Am7stop` and `AmStop`, but not `Amen`.
-      final isGlued = !_letter.hasMatch(word[i - 1]) ||
-          i > 1 && _upperCase.hasMatch(word[i]);
-      if (startsWithChord && isGlued) return true;
-      // `riffAm` and `GA`, but not `CODA`.
-      final isStart = _noteLetter.hasMatch(word[i]) &&
-          (startsWithChord || !_upperCase.hasMatch(word[i - 1]));
-      if (isStart && _looksLikeChord(word.substring(i))) return true;
+    // Each place is looked at once, however many chords lead to it.
+    final starts = {0};
+    for (var start = 0; start < word.length; start++) {
+      if (starts.contains(start) && _hasChordAt(start, word, starts)) {
+        return true;
+      }
     }
     return false;
   }
 
+  /// Whether a chord stands at [start] of [word]. If not, adds to [starts]
+  /// where another one may start.
+  bool _hasChordAt(int start, String word, Set<int> starts) {
+    if (_isChord(word.substring(start))) return true;
+    for (var i = start + 1; i < word.length; i++) {
+      final startsWithChord = _isChord(word.substring(start, i));
+      if (startsWithChord && _isGlued(word, start, i)) return true;
+      // `riffAm` and `GA`, but not `CODA`.
+      final isStart = _noteLetter.hasMatch(word[i]) &&
+          (startsWithChord || !_upperCase.hasMatch(word[i - 1]));
+      if (isStart) starts.add(i);
+    }
+    return false;
+  }
+
+  /// Whether the chord from [start] to [end] of [word] is more than the first
+  /// letter of a word: `Am7stop` and `AmStop`, but not `Amen`.
+  bool _isGlued(String word, int start, int end) =>
+      !_letter.hasMatch(word[end - 1]) ||
+      end > start + 1 && _upperCase.hasMatch(word[end]);
+
   bool _isChord(String name) =>
       Chord.tryParse(name, notesMode: notesMode)?.system == ChordSystem.letter;
 }
+
+/// What a part of a bracket means for a bare letter next to it.
+enum _Neighbour { word, bareName, other }
 
 /// Longer than any chord name, so that a long text is read in linear time.
 const int _longestName = 40;
@@ -275,6 +319,9 @@ final RegExp _separator = RegExp(r'[\s,;:|/~<>=&→←–—()-]');
 
 /// Separators that never end a chord name. `C-` is C minor.
 final RegExp _trailing = RegExp('[,;:|/~<>=&→←–—(]');
+
+/// What joins a word and the label of a part: `Part A`, `E-Bow`.
+final RegExp _joint = RegExp(r'[\s–—-]');
 
 final RegExp _letter = RegExp(r'\p{L}', unicode: true);
 
