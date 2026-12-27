@@ -14,7 +14,8 @@ The parser is more lenient than the published spec in a few places. Each extensi
 | `C7(b9)`, `CM7`, `C7M`, `CΔ7`, `C7+5`, `C*` | —        | Extensions beyond the built-in list of the reference, as long as each word in them belongs to a chord name (`maj`, `sus`, `add`, `omit`, `alt`, …). |
 | `{key: A minor}`, `{key: D dorian}`, `{key: Es-Dur}`, `{key: C/Am}`, `{key: Cb}` | `{key: Am}` | Other ways to name a key. The reference reports an invalid key and ignores the directive. |
 | `NC`, `N.C.`, `N.C`             | —                    | No-chord markers; spec is silent.                      |
-| Backslash escapes inside lyrics | —                    | Escape `[`, `]`, `{`, `}`, `\` inside lyric lines.     |
+| Backslash escapes inside lyrics | —                    | Escape `[`, `]`, `{`, `}`, `\` inside lyric lines and comments. |
+| `[G C]`, `[C-G]`, `[Am riff]`, `[G (hold)]` | `[G] [C]`, `[Am] [*riff]` | Several chords or a remark in one bracket. The reference reads no chord in them, and moves only the first one. |
 | Mid-lyric `{…}` directives      | —                    | Spec requires directives to occupy a whole line.       |
 | `{name-!sel}`, `{name+sel}`     | `{name-sel!}`        | Legacy negative-selector forms; new files use the spec form. |
 
@@ -28,6 +29,7 @@ Checked against ChordPro 6.111.1.
 - **A `{key}` that names no key** gives `DiagnosticCode.invalidKey` and stays on the song as written. The reference reports it and ignores the directive, so the key before it stays in effect.
 - **A `{key}` in lower case** gives the same diagnostic, but it is read and moves with the chords: `{key: am}` up two semitones is `bm`. The reference ignores it too.
 - **`{transpose: 0}`** counts as a transposition, so a bare `{transpose}` after it cancels it and not the one before. The page says that it cancels the current transposition. The reference skips a zero.
+- **`{define: [C]}`** moves once. The reference moves it twice: with it in the song, `[C]` up two semitones comes out as `[E]`.
 - **`{capo: 0}`** takes the capo off from that line on. The reference ignores it.
 - **Minor keys are named after their relative major key:** `C#m`, `D#m`, `F#m`, `G#m` and `Bbm`. The reference writes `Dbm`, `D#m`, `Gbm`, `G#m` and `A#m`, three of which have more than six accidentals.
 - **`[C/x]`** keeps its slash part and moves to `[D/x]`. The reference does the same only while it transposes.

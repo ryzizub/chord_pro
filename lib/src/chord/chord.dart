@@ -65,8 +65,9 @@ class Chord {
   /// Dutch name (`Cis`, `Es`, `Bes`) or as the German `H`. What follows it is
   /// free as long as every word in it belongs to a chord name (`m`, `maj`,
   /// `sus`, `dim`, `alt`, …) or stands in parentheses. So `C7(b9)` and `G x2`
-  /// are chords, while `Chorus`, `D.C.` and `Bis` are not. A `/` part that is
-  /// no note leaves [bass] `null` but stays in [raw].
+  /// are chords, while `Chorus`, `D.C.` and `Bis` are not. Neither is a text
+  /// with more than one chord, such as `G C` or `G (C)`. A `/` part that is no
+  /// note leaves [bass] `null` but stays in [raw].
   ///
   /// When [notesMode] is `true` (mirrors the `settings.notes` config option),
   /// lowercase `a`–`h` are accepted as letter-system root notes in addition to
@@ -97,20 +98,9 @@ class Chord {
       }
     }
 
-    final chord = _parseSimple(raw, notesMode: notesMode);
-    if (chord != null) return chord;
-
-    // A `/` part that is no bass, such as `C/x`. With a chord in it, as in
-    // `C/G D`, the text is more than one chord.
-    final end = raw.indexOf('/');
-    if (end <= 0) return null;
-    final hasChord = raw.substring(end).split(_partSeparator).any((part) {
-      final chord = _parseBass(part, notesMode: notesMode);
-      return chord != null && _isLetter(chord);
-    });
-    if (hasChord) return null;
-    return _parseSimple(raw.substring(0, end), notesMode: notesMode)
-        ?._withBass(null, raw);
+    if (_hasChordInParentheses(raw, notesMode: notesMode)) return null;
+    return _parseSimple(raw, notesMode: notesMode) ??
+        _parseBeforeSlash(raw, notesMode: notesMode);
   }
 
   Chord _withBass(Chord? bass, String raw) => Chord(
@@ -354,7 +344,38 @@ String? _separateFromRoot(String root, String? extension) {
   );
 }
 
-final RegExp _partSeparator = RegExp(r'[/\s]+');
+/// Parses a chord with a `/` part that is no bass, such as `C/x`.
+///
+/// Returns `null` when there is a chord in it, as in `C/G D`: then the text
+/// is more than one chord.
+Chord? _parseBeforeSlash(String text, {required bool notesMode}) {
+  final end = text.indexOf('/');
+  if (end <= 0) return null;
+  final hasChord = text.substring(end).split(_partSeparator).any((part) {
+    final chord = _parseBass(part, notesMode: notesMode);
+    return chord != null && _isLetter(chord);
+  });
+  if (hasChord) return null;
+  return _parseSimple(text.substring(0, end), notesMode: notesMode)
+      ?._withBass(null, text);
+}
+
+/// Whether [text] has a second chord in parentheses, as `G (C)` has.
+bool _hasChordInParentheses(String text, {required bool notesMode}) =>
+    _parentheses.allMatches(text).any(
+          (group) => group[1]!.split(_partSeparator).any((part) {
+            if (_alteration.hasMatch(part)) return false;
+            final chord = _parseSimple(part, notesMode: notesMode);
+            return chord != null && _isLetter(chord);
+          }),
+        );
+
+final RegExp _parentheses = RegExp(r'\(([^()]*)\)');
+
+/// `b5` or `#9`, which is no chord `b` in notes mode.
+final RegExp _alteration = RegExp(r'^[#b♯♭]\d');
+
+final RegExp _partSeparator = RegExp(r'[/\s,-]+');
 
 final RegExp _leadingAlteration = RegExp(r'^[#b♯♭]+\d*');
 

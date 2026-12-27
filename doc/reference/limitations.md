@@ -10,6 +10,8 @@ the body is verbatim, a grid line starting with `{` is body text rather than a
 directive, matching the delegated environments; the reference implementation
 reaches its generic directive branch for grid lines.
 - `{transpose}` does not cascade into `{start_of_abc}` bodies, which the spec says it should; ABC bodies are handed to the delegate exactly as written. Use the ABC `%%transpose` directive instead.
+- A single letter next to another word is not read as a chord, because `[A tempo]` and `[B section]` look the same. The C of `[C stop]` does not move; the parser reports `DiagnosticCode.unknownChord`. Write `[C] [*stop]` or `[C (stop)]`.
+- A chord name that markup splits, such as `[D<sup>aug</sup>]`, is not read as a chord. The format does not allow it. Write `[<b>Daug</b>]`.
 - A bracketed word that is spelled like a chord is read as one: `[Do]` is D diminished, as in the reference implementation, and `[Go]` and `[Halt]` are chords too. Write such a word as an annotation (`[*Go]`).
 - The `notes` configuration has no surface, so only the common notation is read. In a German song `B` is B natural and not B flat; see [German songs](../features/chords.md#german-songs) for a way around it. Latin and solfège names (`Do`, `Re`, `Mi`) are not read as notes.
 - Chord-over-lyrics legacy auto-conversion (`chords-over-lyrics/`) is not implemented; supply ChordPro-format input.

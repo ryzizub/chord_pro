@@ -47,8 +47,10 @@ void main() {
 {transpose: -3f}
 [Ebm]hi [Cb/Es]you [Bbb]and [H7]me [Chorus]
 {key: am}
-{comment: Slowly [C]}
-[f/gis]la [Fis♭9]la [4m]la
+{comment: Slowly [C] [(Es)]}
+{define: [Es]}
+{image: chord="[Es]"}
+[f/gis]la [Es (Cb)]la [<b>Es</b>]la [Fis♭9]la [4m]la
 ''');
       expect(song.transposed(0), equals(song));
     });
@@ -139,6 +141,37 @@ void main() {
       );
       expect(song.metadata.key, equals('Eb'));
       expect(_chords(song), equals(['Eb', 'Ab', 'Bb/D']));
+    });
+
+    test('moves a chord definition in brackets once', () {
+      // directives-define: "The chord definition is not transposed or
+      // transcoded unless you write the chord name between chord brackets".
+      final song = ChordPro.parseSong(
+        '{key: C}\n{define: [Eb]}\n{chord: [C/E]}\n'
+        '{define: C frets x 3 2 0 1 0}\n{define: [Foo]}',
+      ).transposed(7);
+      expect(
+        song.chordDefinitions.map((definition) => definition.name),
+        equals(['Bb', 'G/B', 'C', 'Foo']),
+      );
+      expect(
+        song.chordDefinitions.map((definition) => definition.raw),
+        equals(['[Bb]', '[G/B]', 'C frets x 3 2 0 1 0', '[Foo]']),
+      );
+      expect(song.chordDefinitions.first.isTransposable, isTrue);
+    });
+
+    test('moves the chord of an image in brackets', () {
+      final song = ChordPro.parseSong(
+        '{image: chord="[Am7]" scale=2}\n{image: chord="Am7"}',
+      ).transposed(2);
+      final images = song.sections.single.lines.map((line) => line.image!);
+      expect(images.map((image) => image.chord), equals(['[Bm7]', 'Am7']));
+      expect(
+        images.first.attributes,
+        equals({'chord': '[Bm7]', 'scale': '2'}),
+      );
+      expect(images.first.scale, equals('2'));
     });
 
     test('leaves a bracketed word as written', () {
