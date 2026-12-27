@@ -119,6 +119,7 @@ class ChordDefinition {
 }
 
 final RegExp _numberRe = RegExp(r'^\d+$');
+final RegExp _minusRe = RegExp('^-');
 final RegExp _fingerLetterRe = RegExp(r'^[A-MO-WYZ]$');
 final RegExp _mutedRe = RegExp(r'^[-xXN]$');
 
@@ -220,7 +221,7 @@ ChordDefinition? parseChordDefinition(
 bool _accepts(String keyword, String value) => switch (keyword) {
       'base-fret' || 'keys' => _isNumber(value),
       'frets' =>
-        _mutedRe.hasMatch(value) || _isNumber(value.replaceFirst('-', '')),
+        _mutedRe.hasMatch(value) || _isNumber(value.replaceFirst(_minusRe, '')),
       'fingers' => value.length == 1 || _isNumber(value),
       _ => true,
     };
@@ -273,60 +274,33 @@ List<String> _valueRun(List<String> tokens, int start) => tokens
     .takeWhile((token) => !_keywords.contains(token.toLowerCase()))
     .toList();
 
-/// Splits [value] on whitespace and colons, but keeps `"…"`-quoted strings
-/// as a single token so `format "..."` survives. A backslash gives the
-/// character after it.
-List<String> _tokenize(String value) {
-  final out = <String>[];
-  var i = 0;
-  while (i < value.length) {
-    final c = value.codeUnitAt(i);
-    if (_isSeparator(c)) {
-      i++;
-      continue;
-    }
-    final read =
-        (c == 0x22 || c == 0x27) ? _readQuoted(value, i) : _readBare(value, i);
-    out.add(read.token.replaceAllMapped(_escape, (m) => m[1]!));
-    i = read.next;
-  }
-  return out;
-}
+/// Splits [value] into words at whitespace and colons.
+///
+/// A quoted part keeps its separators, also inside a word. A backslash gives
+/// the character after it, but not in single quotes (`Song.pm:2638`). A quote
+/// that nothing closes is an ordinary character.
+List<String> _tokenize(String value) => [
+      for (final word in _wordRe.allMatches(value))
+        [
+          for (final part in _wordPartRe.allMatches(word[0]!))
+            part[1]?.replaceAllMapped(_escapeRe, (m) => m[1]!) ??
+                part[2] ??
+                part[3] ??
+                part[4]!,
+        ].join(),
+    ];
 
-final RegExp _escape = RegExp(r'\\(.)');
+const String _wordPart = r'"((?:[^"\\]|\\.)*)"'
+    r"|'((?:[^'\\]|\\.)*)'"
+    r'|\\(.)'
+    r'|([^ \t:])';
 
-bool _isSeparator(int c) => c == 0x20 || c == 0x09 || c == 0x3A;
-
-/// Reads a quoted token whose opening quote is at [quoteAt]. Backslash
-/// skips the next character; an unterminated quote runs to the end.
-({String token, int next}) _readQuoted(String value, int quoteAt) {
-  final quote = value.codeUnitAt(quoteAt);
-  final start = quoteAt + 1;
-  var j = start;
-  while (j < value.length && value.codeUnitAt(j) != quote) {
-    final escaped = value.codeUnitAt(j) == 0x5C && j + 1 < value.length;
-    j += escaped ? 2 : 1;
-  }
-  return (
-    token: value.substring(start, j),
-    next: j < value.length ? j + 1 : j,
-  );
-}
-
-/// Reads the token at [start] that runs to the next separator.
-({String token, int next}) _readBare(String value, int start) {
-  var i = start;
-  while (i < value.length && !_isSeparator(value.codeUnitAt(i))) {
-    i++;
-  }
-  return (token: value.substring(start, i), next: i);
-}
+final RegExp _wordPartRe = RegExp(_wordPart);
+final RegExp _wordRe = RegExp('(?:$_wordPart)+');
+final RegExp _escapeRe = RegExp(r'\\(.)');
 
 /// The number of the fret, or `null` for a string that does not sound.
-int? _parseFret(String s) {
-  final n = int.tryParse(s);
-  return n == null || n < 0 ? null : n;
-}
+int? _parseFret(String s) => s.startsWith('-') ? null : int.tryParse(s);
 
 Object? _parseFinger(String s) {
   if (_mutedRe.hasMatch(s)) return null;
