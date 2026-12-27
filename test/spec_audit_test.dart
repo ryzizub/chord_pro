@@ -75,6 +75,17 @@ void _sourceGrammar() {
       expect(song.directives.map((d) => d.name), ['title']);
     });
 
+    test(
+      '[§1.1-tab] a TAB character is a single space',
+      () {
+        final s = ChordPro.parseSong('one\ttwo');
+        final tokens = s.sections.single.lines.single.tokens;
+        expect((tokens.single as TextToken).text, 'one two');
+      },
+      skip: 'AUDIT: a TAB character is kept. '
+          'Recorded in doc/reference/limitations.md.',
+    );
+
     test(r'[§1.4] trailing `\` continues onto next line (since 6.010)', () {
       final lines = scan('part-one\\\n part-two');
       expect(lines.map((l) => l.text).single, 'part-onepart-two');
@@ -117,7 +128,7 @@ void _sourceGrammar() {
       expect(song.directives.single.name, 'title');
     });
 
-    test('[§1.7d] directive parser closes on first unescaped `}`', () {
+    test('[§1.7d] a mid-lyric directive closes on its first `}`', () {
       // Mid-lyric directive `{comment: hi}` ends at the first `}`,
       // so "after" stays a separate TextToken rather than being
       // swallowed into the directive value.
@@ -130,6 +141,16 @@ void _sourceGrammar() {
       expect((tokens.first as TextToken).text, 'a ');
       expect((tokens.last as TextToken).text, ' b');
     });
+
+    test(
+      '[§1.7e] a directive line runs to its last `}`',
+      () {
+        final s = ChordPro.parseSong('{comment: a } b}');
+        expect(s.sections.single.lines.single.comment, 'a } b');
+      },
+      skip: 'AUDIT: a directive closes on the first `}`. '
+          'Recorded in doc/reference/limitations.md.',
+    );
   });
 }
 
@@ -413,6 +434,17 @@ void _metadata() {
       expect(s.metadata.other['difficulty'], ['hard']);
     });
 
+    test(
+      '[§4-meta-rules.autosplit] a value is split at `; `',
+      () {
+        final m = ChordPro.parseSong('{artist: A; B}\n{title: C; D}').metadata;
+        expect(m.artists, ['A', 'B']);
+        expect(m.titles, ['C; D']);
+      },
+      skip: 'AUDIT: metadata values are not split. '
+          'Recorded in doc/reference/limitations.md.',
+    );
+
     test('[§4-title] `{title}` and `{t}` populate titles', () {
       expect(ChordPro.parseSong('{title: A}').metadata.titles, ['A']);
       expect(ChordPro.parseSong('{t: B}').metadata.titles, ['B']);
@@ -471,6 +503,15 @@ void _metadata() {
         'Greatest Hits',
       );
     });
+
+    test(
+      '[§4-album.multi] `{album}` is multi-valued',
+      () {
+        fail('Metadata has no list of albums.');
+      },
+      skip: 'AUDIT: only the last `{album}` is typed. '
+          'Recorded in doc/reference/limitations.md.',
+    );
 
     test('[§4-year] `{year}` parses to int', () {
       expect(ChordPro.parseSong('{year: 1970}').metadata.year, 1970);
@@ -587,6 +628,19 @@ x
       final v = s.sections.firstWhere((sec) => sec.kind == SectionKind.verse);
       expect(v.label, 'Verse 1');
     });
+
+    test(
+      r'[§6.1b-newline] `\n` in a label starts a new line',
+      () {
+        final s = ChordPro.parseSong(
+          r'{start_of_verse: label="Verse 1\nAll"}'
+          '\nx\n{end_of_verse}',
+        );
+        expect(s.sections.single.label, 'Verse 1\nAll');
+      },
+      skip: r'AUDIT: `\n` in a label is read as `n`. '
+          'Recorded in doc/reference/limitations.md.',
+    );
 
     test('[§6.1d] custom env `start_of_<X>` preserved as SectionKind.custom',
         () {
@@ -705,6 +759,15 @@ real chorus
       final g = s.sections.firstWhere((sec) => sec.kind == SectionKind.grid);
       expect(g.gridAttributes?.cc, 'grid');
     });
+
+    test(
+      '[§6.4d] a grid without a shape takes the preceding shape',
+      () {
+        fail('Section does not expose the shape in force.');
+      },
+      skip: 'AUDIT: the shape of a grid is not carried over. '
+          'Recorded in doc/reference/limitations.md.',
+    );
 
     test(
       '[§6.4-grid.tokens] grid body tokens are surfaced individually',
@@ -906,6 +969,21 @@ soft
       final v = s.sections.firstWhere((sec) => sec.kind == SectionKind.verse);
       expect(v.lines.where((l) => l.kind == LineKind.structured), isNotEmpty);
     });
+
+    test(
+      '[§7.g] a selector matches a metadata item with a true value',
+      () {
+        final s = ChordPro.parseSong(
+          '{artist: X}\n{comment-artist: yes}\n{comment-album: no}',
+        );
+        expect(
+          s.sections.single.lines.map((l) => l.comment).toList(),
+          ['yes'],
+        );
+      },
+      skip: 'AUDIT: selectors are not matched against metadata. '
+          'Recorded in doc/reference/limitations.md.',
+    );
   });
 }
 
@@ -991,6 +1069,16 @@ void _chordDefinitions() {
       expect(d.frets.length, 6);
     });
 
+    test(
+      '[§8.2c] `{chord}` stands in the song where it occurs',
+      () {
+        final s = ChordPro.parseSong('one\n{chord: Am}\ntwo');
+        expect(s.sections.single.lines, hasLength(3));
+      },
+      skip: 'AUDIT: `{chord}` has no line of its own. '
+          'Recorded in doc/reference/limitations.md.',
+    );
+
     test('[§8.3a] `{transpose: 2}` captured as int', () {
       expect(ChordPro.parseSong('{transpose: 2}').metadata.transpose, 2);
     });
@@ -1070,6 +1158,18 @@ void _formatting() {
       expect(b.formatting.forTarget('chord').colour, 'red');
     });
 
+    test(
+      '[§9.reset] an empty value goes back to the previous value',
+      () {
+        final s = ChordPro.parseSong(
+          '{chordcolour: red}\n{chordcolour: green}\n{chordcolour}',
+        );
+        expect(s.formatting.forTarget('chord').colour, 'red');
+      },
+      skip: 'AUDIT: an empty formatting directive is ignored. '
+          'Recorded in doc/reference/limitations.md.',
+    );
+
     test('[§9.e] hex colour `#RRGGBB` accepted', () {
       expect(
         ChordPro.parseSong('{titlecolour: #4419ff}')
@@ -1129,6 +1229,18 @@ void _imageDirective() {
       final s = ChordPro.parseSong('{image: src="cover.png"}');
       expect(firstImage(s).src, 'cover.png');
     });
+
+    test(
+      '[§10.a-bare] `{image: "file"}` names the file',
+      () {
+        final s = ChordPro.parseSong('{image: "my score.png" width=100}');
+        final image = s.sections.single.lines.single.image!;
+        expect(image.src, 'my score.png');
+        expect(image.width, '100');
+      },
+      skip: 'AUDIT: a file name without `src=` is torn into attribute keys. '
+          'Recorded in doc/reference/limitations.md.',
+    );
 
     test('[§10.b] width / height / scale captured as strings', () {
       final s = ChordPro.parseSong(
