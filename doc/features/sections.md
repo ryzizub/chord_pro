@@ -6,6 +6,6 @@
 - `label="…"` attribute parsed for every `{start_of_*}` (alongside the legacy bare-value form, where the whole value is the label). `\n` in a label starts a new line.
 - `{start_of_grid}` exposes typed `shape` (left+measures × beats+right), `cc` (plus decoded `ccName` / `ccProgression` for the 6.070 `cc="Name:C1 C2 …"` form), and `label` via `Section.gridAttributes`.
 - `{start_of_textblock}` exposes the full ChordPro 6.050 attribute set (textblock-specific plus image-inherited) via `Section.textblockAttributes`.
-- `{chorus}` recall accepts all four spec forms — `{chorus}`, `{chorus: Final}`, `{chorus: label="Final"}`, `{chorus label="Final"}`. Inside an open section it is ignored and reported as `chorusRecallInsideSection`.
+- `{chorus}` recall accepts all four spec forms — `{chorus}`, `{chorus: Final}`, `{chorus: label="Final"}`, `{chorus label="Final"}`. `Song.recalledChorus` gives the chorus that it repeats. Inside an open section it is ignored and reported as `chorusRecallInsideSection`.
 
 See also: [walking sections and lines](../usage/parsing.md).

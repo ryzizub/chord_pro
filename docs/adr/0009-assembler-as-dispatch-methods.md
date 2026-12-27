@@ -1,6 +1,6 @@
 # 0009. Assembler as a private stateful class with one method per dispatch branch
 
-- Status: Accepted; the place of the song boundary is changed by [0010](0010-song-boundary-ends-any-environment.md)
+- Status: Accepted; the place of the song boundary is changed by [0011](0011-song-boundary-ends-any-environment.md)
 - Date: 2026-10-10
 
 ## Context

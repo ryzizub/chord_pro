@@ -2,6 +2,38 @@
 
 ### Breaking
 
+* `Chord.tryParse` returns `null` for a word that only starts like a chord, such
+  as `Chorus`, `Verse`, `D.C.` or `Bis`, so `ChordToken.chord` is `null` for
+  `[Chorus]`. Show `ChordToken.raw` when `chord` is `null`. A text that holds
+  several chords, such as `G C`, is no longer read as its first chord either.
+  Read them from the new `ChordToken.chords`.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-chords/>
+* A chord of only a bass, such as `/B`, is now a `Chord` with an empty `root`.
+  Check `Chord.isRootless` before you use `Chord.root`.
+* `Chord.root` may hold a longer note name than one letter and one accidental:
+  `Es`, `Bes`, `F##`. `[Es]` was the chord `E` with the extension `s`.
+* A lower case root stays in lower case in `Chord.transpose` and
+  `transposeRoot`: `f` up two semitones is `g`, not `G`.
+* `Song.transposed` names the chords and the key as a musician expects them in
+  the new key: C to F turns `Eb` into `Ab` and `E/G#` into `A/C#`. A song
+  without a `{key}` gets sharps on the way up and flats on the way down, and so
+  do `Chord.transpose` and `transposeRoot`. Pass
+  `accidentals: AccidentalPreference.sharps`, which is no longer the default,
+  to get sharps everywhere as before.
+  Spec: <https://www.chordpro.org/chordpro/keys_and_transpositions/>
+* A transposition by 0 or by full octaves changes no name unless you pass
+  `accidentals` or `forceCommonKeys`. It used to write everything in sharps.
+* `forceCommonKeys` only acts on the key, and the chords follow the key. It no
+  longer turns the `C#m` of a song in E into `Dbm`. On a single chord it needs
+  the new `key` argument.
+* `Song.transposed` keeps `Metadata.transpose`. It used to reset it to 0 while
+  the `{transpose}` of the song still applied.
+* `Line.tokens` of a comment line has its text, chords and annotations. It used
+  to be empty. Check `Line.kind`, and not whether there are tokens, to tell a
+  lyric line from a comment.
+* `DiagnosticCode` has the new values `invalidKey` and `unknownChord`. Add a
+  case for each to any exhaustive `switch`. A song with a bracket that is no
+  chord, such as `[Chorus]`, now has a diagnostic.
 * A line that starts with `{` and ends with `}` is now one directive, up to
   its last `}`. `{c: a}{c: b}` was two inline directives and is now one
   comment, `a}{c: b`. Put each directive on its own line.
@@ -26,8 +58,9 @@
   `{sov: label="Verse 1" x="2"}`.
   Spec: <https://www.chordpro.org/chordpro/directives-env/>
 * A metadata value is split at `; `, so `{artist: A; B}` names two artists.
-  `{title}` and `{subtitle}` stay whole. Pass `metadataAutosplit: false` to
-  `ChordPro.parse` or `ChordPro.parseSong` to keep the values whole.
+  `{title}` and `{subtitle}` stay whole, and a `{key}` takes the first value
+  that names a key. Pass `metadataAutosplit: false` to `ChordPro.parse` or
+  `ChordPro.parseSong` to keep the values whole.
   Spec: <https://www.chordpro.org/chordpro/chordpro-configuration-generic/>
 * An attribute without a value has the value `1` and not an empty string:
   `{image: "score.png" center border}`. With `no` before it, as in
@@ -60,6 +93,30 @@
 
 ### New
 
+* `Song.pitchAt(line.span)` gives the key, the capo and the transposition in
+  effect at a line, as a `SongPitch`. A `{transpose}` adds to the ones before
+  it and is taken back by a `{transpose}` without a value. `printedKey` and
+  `soundingKey` are the `key.print` and `key.sound` of ChordPro.
+  `Song.pitchChanges` lists every place where one of them changes.
+  Spec: <https://www.chordpro.org/chordpro/keys_and_transpositions/>
+* `Song.resolved()` returns the song as it is played: every `{transpose}` is
+  applied to the chords after it, together with `semitones` of your own. With
+  `decapo: true` the `{capo}` is applied too, as with `settings.decapo`. The
+  letters `s` and `f` of a `{transpose}` choose sharps and flats.
+  Spec: <https://www.chordpro.org/chordpro/directives-transpose/>
+* `Song.recalledChorus(section)` gives the chorus that a `{chorus}` repeats, in
+  a resolved song at the pitch of the recall.
+  Spec: <https://www.chordpro.org/chordpro/directives-env_chorus/>
+* `Chord.transpose` takes the `key` that the chord stands in and names the new
+  chord by it.
+* `ChordToken.chords` lists every chord of a bracket: two for `[G C]`, one for
+  `[(C)]` and `[<b>C</b>]`, none for `[Chorus]`.
+* A bracket that is neither a chord nor an annotation is reported as
+  `DiagnosticCode.unknownChord`, once for each text in a song.
+* A `{key}` that names no key (`{key: Chorus}`), or one in lower case
+  (`{key: am}`), is reported as `DiagnosticCode.invalidKey`.
+* `Chord.isRootless` tells a chord of only a bass (`/B`) from other chords.
+* A Roman numeral may start with an accidental: `bVII`, `#IV`.
 * `Metadata.albums` and `Metadata.copyrights` hold every `{album}` and
   `{copyright}`. `album` and `copyright` still hold the last one.
   Spec: <https://www.chordpro.org/chordpro/directives-album/>
@@ -70,6 +127,32 @@
 
 ### Fixed
 
+* Dutch note names (`Cis`, `Es`, `Bes`, …) are read as roots, as basses and as
+  the key. `Bes7` up two semitones is `C7`, not `Bs7`.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-chords/>
+* `Cb`, `Fb`, `E#`, `B#` and double accidentals such as `F##` move with the
+  other chords. They used to stay at their old pitch.
+* `/B` moves with the other chords.
+* Words in brackets are no longer transposed: `[Chorus]` stays `[Chorus]`
+  instead of turning into `[Dhorus]`.
+* A bass in lower case moves: `C/g` up two semitones is `D/a`.
+* The bass is what follows the last slash, so `C6/9/G` has the bass `G`.
+* `Cma7` is read as major, not as minor.
+* `C6/9` keeps the whole `6/9` in `Chord.extension`, and `Co7` has the quality
+  `o`.
+* `Bbb5` up two semitones is `C(b5)`, not `Cb5`, which is another chord.
+* Chords in a comment move with the song: `{comment: Intro [C]}`, and the same
+  in `{comment_italic}`, `{comment_box}`, `{highlight}` and the short forms.
+* Chords in markup or in parentheses move, and so does every chord of a bracket
+  with more than one: `[<b>C</b>]`, `[(C)]`, `[C-G]`, `[Am riff]`.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-markup/>
+* `{define: [C]}`, `{chord: [C]}` and `{image: chord="[C]"}` move with the song,
+  as the brackets ask for. Without brackets they stay.
+  Spec: <https://www.chordpro.org/chordpro/directives-define/>
+* `%{artist}` in a lyric line stays a part of its `TextToken`. It used to be
+  read as the directive `{artist}`.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-configuration-format-strings/>
+* A key in lower case or with a mode (`am`, `D dorian`) moves with the chords.
 * A directive value may contain a `}`. `{comment: a } b}`,
   `{subtitle: of %{title}}` and a `{define}` with a `format "\%{root}"` were
   read as lyrics, and the definition was lost.

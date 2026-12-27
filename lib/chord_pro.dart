@@ -13,13 +13,14 @@ export 'src/ast/line.dart' show CommentStyle, LayoutBreak, Line, LineKind;
 export 'src/ast/metadata.dart' show Metadata;
 export 'src/ast/section.dart' show Section, SectionKind;
 export 'src/ast/song.dart' show Song;
+export 'src/ast/song_pitch.dart' show SongPitch;
 export 'src/ast/textblock_attributes.dart' show TextblockAttributes;
 export 'src/ast/titles_alignment.dart' show TitlesAlignment;
 export 'src/ast/transpose_qualifier.dart' show TransposeQualifier;
-export 'src/chord/chord.dart'
-    show AccidentalPreference, Chord, ChordSystem, transposeRoot;
+export 'src/chord/chord.dart' show Chord, ChordSystem, transposeRoot;
 export 'src/chord/chord_definition.dart'
     show ChordDefinition, parseChordDefinition;
+export 'src/chord/note_name.dart' show AccidentalPreference;
 export 'src/chord_pro.dart' show ChordPro;
 export 'src/diagnostic/diagnostic.dart'
     show Diagnostic, DiagnosticCode, DiagnosticSeverity;
