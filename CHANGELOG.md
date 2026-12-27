@@ -96,8 +96,14 @@
   file name stays.
   Spec: <https://www.chordpro.org/chordpro/directives-image/>
 * `{grid}` turns the diagrams on, like `{g}` and `{diagrams}`.
+  Spec: <https://www.chordpro.org/chordpro/directives-grid_legacy/>
 * A colon after the name in a `{define}` separates, so
   `{define: A5: frets …}` defines `A5` and not `A5:`.
+* A `{define}` with a repeated attribute keeps the last one. The values of
+  both were joined into one list.
+* In a `{define}`, a backslash gives the character after it and quotes work
+  inside a word too: `format "a \"b\""` is `a "b"`.
+  Spec: <https://www.chordpro.org/chordpro/directives-define/>
 * A formatting directive without a value, such as `{textcolour}`, goes back
   to the previous value. `Song.formatting` kept the last colour of a song
   that had gone back to its default.
@@ -105,9 +111,6 @@
 * A number that is too big for an `int`, as in
   `{transpose: 99999999999999999999}` or in the shape of a grid, no longer
   throws a `FormatException`.
-* A `{define}` with a repeated attribute keeps the last one. The values of
-  both were joined into one list.
-  Spec: <https://www.chordpro.org/chordpro/directives-grid_legacy/>
 * `{diagrams: none}` and `{diagrams: null}` turn the diagrams off, and a
   later `{diagrams: on}` keeps the position that was given before.
   Spec: <https://www.chordpro.org/chordpro/key_value_pairs/>
