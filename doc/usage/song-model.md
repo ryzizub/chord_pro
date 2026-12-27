@@ -10,6 +10,6 @@
 - **`titlesAlignment`** — typed `{titles}` alignment hint.
 - **`diagrams`** — typed `{diagrams}` (or `{g}`) setting (`enabled` flag plus position enum).
 - **`pitchAt(span)`** — the key, capo and transposition in effect at a line; **`pitchChanges`** lists every place where one of them changes.
-- **`transposed(semitones, {forceCommonKeys})`** — returns a copy with every chord shifted. Set `forceCommonKeys: true` to substitute enharmonic equivalents and keep ≤5 accidentals (`keys.force-common`).
+- **`transposed(semitones, {accidentals, forceCommonKeys})`** — returns a copy with every chord shifted and named by the new key. Set `accidentals` to write only sharps or only flats, and `forceCommonKeys: true` to replace an uncommon key by its common name (`keys.force-common`).
 
 See also: [parsing](parsing.md), [transposing and selectors](transposing.md), [parser options](options.md).

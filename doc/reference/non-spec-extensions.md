@@ -12,6 +12,7 @@ The parser is more lenient than the published spec in a few places. Each extensi
 | `ø`, `°`, `o`                   | `h`, `0` / `dim`     | Half-diminished and diminished signs.                  |
 | `major`, `ma`, `minor`          | `maj`, `min`         | Other spellings of the qualifiers.                     |
 | `C7(b9)`, `CM7`, `C7M`, `CΔ7`, `C7+5`, `C*` | —        | Extensions beyond the built-in list of the reference, as long as each word in them belongs to a chord name (`maj`, `sus`, `add`, `omit`, `alt`, …). |
+| `{key: A minor}`, `{key: D dorian}`, `{key: Es-Dur}`, `{key: C/Am}`, `{key: Cb}` | `{key: Am}` | Other ways to name a key. The reference reports an invalid key and ignores the directive. |
 | `NC`, `N.C.`, `N.C`             | —                    | No-chord markers; spec is silent.                      |
 | Backslash escapes inside lyrics | —                    | Escape `[`, `]`, `{`, `}`, `\` inside lyric lines.     |
 | Mid-lyric `{…}` directives      | —                    | Spec requires directives to occupy a whole line.       |
@@ -22,6 +23,11 @@ The parser is more lenient than the published spec in a few places. Each extensi
 Checked against ChordPro 6.111.1.
 
 - **Words are never transposed.** The reference reads `[Chorus]` as no chord, but transposes it to `[Dhorus]` all the same, because it accepts any extension while it transposes. Here a word stays as written.
+- **Chords are named by the key of the song.** From C to F, `Eb` is `Ab` and `E/G#` is `A/C#`. The page of `{transpose}` asks for sharps on the way up and flats on the way down, so the reference gives `G#`. Here that rule only applies to a song without a `{key}`.
+- **A written key keeps its name while the song does not move**, also after full octaves: `{key: D#}` stays `D#` and `{key: Ebm}` stays `Ebm`. The reference changes them to `Eb` and `D#m` at once. `forceCommonKeys: true` does so for a key with more than six accidentals.
+- **A `{key}` that names no key** gives `DiagnosticCode.invalidKey` and stays on the song as written. The reference reports it and ignores the directive, so the key before it stays in effect.
+- **A `{key}` in lower case** gives the same diagnostic, but it is read and moves with the chords: `{key: am}` up two semitones is `bm`. The reference ignores it too.
+- **`{transpose: 0}`** counts as a transposition, so a bare `{transpose}` after it cancels it and not the one before. The page says that it cancels the current transposition. The reference skips a zero.
 - **`{capo: 0}`** takes the capo off from that line on. The reference ignores it.
 - **Minor keys are named after their relative major key:** `C#m`, `D#m`, `F#m`, `G#m` and `Bbm`. The reference writes `Dbm`, `D#m`, `Gbm`, `G#m` and `A#m`, three of which have more than six accidentals.
 - **`[C/x]`** keeps its slash part and moves to `[D/x]`. The reference does the same only while it transposes.

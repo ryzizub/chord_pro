@@ -7,6 +7,7 @@ import 'package:chord_pro/src/ast/section.dart';
 import 'package:chord_pro/src/ast/song.dart';
 import 'package:chord_pro/src/ast/titles_alignment.dart';
 import 'package:chord_pro/src/chord/chord_definition.dart';
+import 'package:chord_pro/src/chord/key_name.dart';
 import 'package:chord_pro/src/diagnostic/diagnostic.dart';
 import 'package:chord_pro/src/diagnostic/parse_result.dart';
 import 'package:chord_pro/src/directive/directive.dart';
@@ -494,7 +495,23 @@ class _Assembler {
     // where they stand (`directives-key/`, `directives-transpose/`), which
     // the reduction cannot tell.
     final item = name == 'meta' ? _expandMeta(directive) : directive;
-    if (item != null) pitch.add(item);
+    if (item == null) return;
+    pitch.add(item);
+    if (item.name == 'key') _checkKey(item);
+  }
+
+  /// Reports a `{key}` that names no key (Song.pm:2261).
+  void _checkKey(Directive directive) {
+    final key = directive.value ?? '';
+    if (key.isEmpty || isKeyName(key)) return;
+    diagnostics.add(
+      Diagnostic(
+        severity: DiagnosticSeverity.warning,
+        code: DiagnosticCode.invalidKey,
+        message: '{key} expects the name of a key, got "$key".',
+        span: directive.span,
+      ),
+    );
   }
 
   void _addChordDefinition(Directive directive) {

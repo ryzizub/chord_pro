@@ -52,24 +52,12 @@ void main() {
 
   group('preprocessors', () {
     test('read a German song with the recipe of the chords page', () {
-      // Keep in step with doc/features/chords.md.
-      String fromGerman(String line) => line.replaceAllMapped(
-            RegExp(r'(\[|\{key:\s*)([^\]}]+)'),
-            (match) => Chord.tryParse(match[2]!) == null
-                ? match[0]!
-                : match[1]! +
-                    match[2]!.replaceAllMapped(
-                      RegExp('(^|/)(?:H|B(?!es|[b♭#♯]))'),
-                      (note) =>
-                          '${note[1]}${note[0]!.endsWith('H') ? 'B' : 'Bb'}',
-                    ),
-          );
       final song = ChordPro.parseSong(
-        '{key: B}\n'
+        '{key: B}\n{meta: key H}\n{key: [Hm]}\n{key: B-Dur}\n'
         '[B]Ein [Hm7]Lied [F/B]in [E/H]B [Bes]und [Bb]H [Bridge]so [*B-Teil]zu',
-        preprocessors: [fromGerman],
+        preprocessors: [_fromGerman],
       );
-      expect(song.metadata.key, equals('Bb'));
+      expect(song.metadata.keys, equals(['Bb', 'B', '[Bm]', 'Bb-Dur']));
       final tokens = song.sections.single.lines.single.tokens;
       expect(
         [for (final chord in tokens.whereType<ChordToken>()) chord.raw],
@@ -173,3 +161,15 @@ void main() {
     });
   });
 }
+
+/// The recipe of doc/features/chords.md, to be kept in step with it.
+String _fromGerman(String line) => line.replaceAllMapped(
+      RegExp(r'(\[|\{(?:meta[:\s]\s*)?key[:\s]\s*\[?)([^\]}]+)'),
+      (match) => match[1] == '[' && Chord.tryParse(match[2]!) == null
+          ? match[0]!
+          : match[1]! +
+              match[2]!.replaceAllMapped(
+                RegExp('(^|/)(?:H|B(?!es|[b♭#♯]))'),
+                (note) => '${note[1]}${note[0]!.endsWith('H') ? 'B' : 'Bb'}',
+              ),
+    );

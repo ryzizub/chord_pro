@@ -7,6 +7,7 @@ import 'package:chord_pro/src/ast/song_pitch.dart';
 import 'package:chord_pro/src/ast/titles_alignment.dart';
 import 'package:chord_pro/src/chord/chord.dart';
 import 'package:chord_pro/src/chord/chord_definition.dart';
+import 'package:chord_pro/src/chord/key_name.dart';
 import 'package:chord_pro/src/chord/note_name.dart';
 import 'package:chord_pro/src/directive/directive.dart';
 import 'package:chord_pro/src/inline/inline_token.dart';
@@ -104,94 +105,70 @@ class Song {
   ///
   /// Letter chords are remapped through the chromatic scale; chords in
   /// other notations (Nashville, Roman) are key-agnostic and pass
-  /// through unchanged. The song key in [Metadata.key] is also remapped
-  /// when it points at a recognised root.
+  /// through unchanged. Every key is also remapped when it can be read. With
+  /// no semitones and no other argument the song stays equal.
+  ///
+  /// The new names are those that a musician expects in the new key: C to G
+  /// turns `Eb` into `Bb`, not into `A#`. The new key itself has the name with
+  /// fewer accidentals. Each `{key}` counts from its line on, and the first
+  /// one also for the lines before it. In a song without a `{key}` the names
+  /// have sharps when [semitones] is positive and flats when it is negative.
+  ///
+  /// With [accidentals] every key, root and bass is written in sharps or in
+  /// flats, so `transposed(0, accidentals: AccidentalPreference.flats)`
+  /// respells the song in flats without changing its pitch.
   ///
   /// When [forceCommonKeys] is `true` (mirrors the `keys.force-common`
-  /// ChordPro 6.100 configuration option), roots that would produce a key
-  /// signature with more than 5 accidentals are substituted with their
-  /// enharmonic equivalents: `C#`→`Db`, `D#`→`Eb`, `G#`→`Ab`, `A#`→`Bb`.
-  ///
-  /// Every letter chord is respelled according to [accidentals], so this
-  /// is a normalisation pass as well as a transposition: `transposed(0,
-  /// accidentals: AccidentalPreference.flats)` respells the song in flats
-  /// without changing its pitch, and `transposed(12)` respells at the
-  /// same pitch class.
+  /// ChordPro 6.100 configuration option), a key with more than six
+  /// accidentals is replaced by its common name, and the chords follow it:
+  /// `transposed(0, forceCommonKeys: true)` writes a song in D sharp as one in
+  /// E flat.
   ///
   /// Only the typed views are transposed: [directives] is carried over
   /// unchanged, so a `{key: G}` directive in that stream keeps its
-  /// source value and can disagree with the transposed [Metadata.keys]
-  /// (and `{transpose}` with [Metadata.transpose], which is reset to
-  /// `0`). Read the key from [metadata], not from [directives].
+  /// source value and can disagree with the transposed [Metadata.keys].
+  /// Read the key from [metadata] or [pitchAt], not from [directives]. A
+  /// `{transpose}` in the song still applies on top of the new chords.
+  ///
+  /// Spec: <https://www.chordpro.org/chordpro/keys_and_transpositions/>
   Song transposed(
     int semitones, {
-    AccidentalPreference accidentals = AccidentalPreference.sharps,
+    AccidentalPreference? accidentals,
     bool forceCommonKeys = false,
   }) {
-    final newSections = sections
-        .map(
-          (s) => Section(
-            kind: s.kind,
-            label: s.label,
-            customKind: s.customKind,
-            isChorusRecall: s.isChorusRecall,
-            isSelectorSuppressed: s.isSelectorSuppressed,
-            attributes: s.attributes,
-            span: s.span,
-            lines: List.unmodifiable(
-              s.lines.map(
-                (line) => _transposeLine(
-                  line,
-                  semitones,
-                  accidentals,
-                  forceCommonKeys: forceCommonKeys,
-                ),
-              ),
-            ),
-          ),
-        )
-        .toList(growable: false);
-
-    final newKeys = metadata.keys
-        .map(
-          (k) =>
-              _transposeKey(
-                k,
-                semitones,
-                accidentals,
-                forceCommonKeys: forceCommonKeys,
-              ) ??
-              k,
-        )
-        .toList(growable: false);
+    final firstKey = pitchChanges
+            .map((change) => change.key)
+            .firstWhere((key) => key != null, orElse: () => null) ??
+        metadata.key;
+    Chord move(Chord chord, SourceSpan span) => chord.transpose(
+          semitones,
+          accidentals: accidentals,
+          forceCommonKeys: forceCommonKeys,
+          key: pitchAt(span).key ?? firstKey,
+        );
+    String moveKey(String key) => transposeKeyName(
+          key,
+          semitones,
+          accidentals: accidentals,
+          forceCommonKeys: forceCommonKeys,
+        );
 
     return Song(
       metadata: metadata.copyWith(
-        keys: List.unmodifiable(newKeys),
-        transpose: 0,
+        keys: List.unmodifiable(metadata.keys.map(moveKey)),
       ),
       directives: directives,
-      sections: List.unmodifiable(newSections),
+      sections: List.unmodifiable(
+        sections.map((section) => _transposeSection(section, move)),
+      ),
       chordDefinitions: chordDefinitions,
       formatting: formatting,
       tocSuppressed: tocSuppressed,
       titlesAlignment: titlesAlignment,
       diagrams: diagrams,
-      pitchChanges: List.unmodifiable([
-        for (final change in pitchChanges)
-          SongPitch(
-            span: change.span,
-            key: _transposeKey(
-              change.key,
-              semitones,
-              accidentals,
-              forceCommonKeys: forceCommonKeys,
-            ),
-            capo: change.capo,
-            transposition: change.transposition,
-            transposeQualifier: change.transposeQualifier,
-          ),
-      ]),
+      pitchChanges: List.unmodifiable(
+        pitchChanges.map((change) => _transposePitch(change, moveKey)),
+      ),
     );
   }
 
@@ -229,71 +206,53 @@ bool _isAfter(SourceSpan? change, SourceSpan span) =>
     (change.line > span.line ||
         change.line == span.line && change.column > span.column);
 
-/// Transposes a metadata key spelling.
-///
-/// Letter-system spellings (`G`, `Am`, `F#m7`) are remapped through the
-/// chromatic scale, preserving any quality/extension suffix or the name of a
-/// mode (`D dorian`). Unrecognised or non-letter spellings (e.g.
-/// Nashville/Roman keys, free text) are returned verbatim so callers don't
-/// lose the original value.
-String? _transposeKey(
-  String? key,
-  int semitones,
-  AccidentalPreference accidentals, {
-  bool forceCommonKeys = false,
-}) {
-  if (key == null) return null;
-  final chord = Chord.tryParse(key);
-  if (chord == null) {
-    final end = NoteName.readFrom(key)?.length ?? 0;
-    final mode = key.substring(end);
-    if (end == 0 || !_modeName.hasMatch(mode)) return key;
-    final root = transposeRoot(
-      key.substring(0, end),
-      semitones,
-      accidentals: accidentals,
-      forceCommonKeys: forceCommonKeys,
-    );
-    return '$root$mode';
-  }
-  if (chord.system != ChordSystem.letter) return key;
-  return chord
-      .transpose(
-        semitones,
-        accidentals: accidentals,
-        forceCommonKeys: forceCommonKeys,
-      )
-      .raw;
+SongPitch _transposePitch(
+  SongPitch pitch,
+  String Function(String key) moveKey,
+) {
+  final key = pitch.key;
+  return SongPitch(
+    span: pitch.span,
+    key: key == null ? null : moveKey(key),
+    capo: pitch.capo,
+    transposition: pitch.transposition,
+    transposeQualifier: pitch.transposeQualifier,
+  );
 }
 
-/// The name of a mode after the root of a key, in full or shortened.
-final RegExp _modeName = RegExp(
-  r'^\s*(?:ionian|dorian|phrygian|lydian|mixolydian|aeolian|locrian'
-  r'|ion|dor|phr|lyd|mix|aeo|loc)$',
-  caseSensitive: false,
-);
+/// Gives the new chord for one that stands at a span.
+typedef _MoveChord = Chord Function(Chord chord, SourceSpan span);
 
-Line _transposeLine(
-  Line line,
-  int semitones,
-  AccidentalPreference accidentals, {
-  bool forceCommonKeys = false,
-}) {
+Section _transposeSection(Section section, _MoveChord move) => Section(
+      kind: section.kind,
+      label: section.label,
+      customKind: section.customKind,
+      isChorusRecall: section.isChorusRecall,
+      isSelectorSuppressed: section.isSelectorSuppressed,
+      attributes: section.attributes,
+      span: section.span,
+      lines: List.unmodifiable(
+        section.lines.map((line) => _transposeLine(line, move)),
+      ),
+    );
+
+Line _transposeLine(Line line, _MoveChord move) {
   if (line.kind != LineKind.structured) return line;
-  final newTokens = <InlineToken>[];
-  for (final token in line.tokens) {
-    if (token is ChordToken && token.chord != null) {
-      final transposed = token.chord!.transpose(
-        semitones,
-        accidentals: accidentals,
-        forceCommonKeys: forceCommonKeys,
-      );
-      newTokens.add(
-        ChordToken(raw: transposed.raw, chord: transposed, span: token.span),
-      );
-    } else {
-      newTokens.add(token);
-    }
-  }
-  return Line(tokens: List.unmodifiable(newTokens), span: line.span);
+  return Line(
+    tokens: List.unmodifiable(
+      line.tokens.map((token) => _transposeToken(token, line.span, move)),
+    ),
+    span: line.span,
+  );
+}
+
+InlineToken _transposeToken(
+  InlineToken token,
+  SourceSpan line,
+  _MoveChord move,
+) {
+  final chord = token is ChordToken ? token.chord : null;
+  if (chord == null) return token;
+  final moved = move(chord, line);
+  return ChordToken(raw: moved.raw, chord: moved, span: token.span);
 }

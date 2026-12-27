@@ -3,11 +3,15 @@ import 'package:test/test.dart';
 
 void main() {
   group('transposeRoot', () {
-    // Moving a name by an octave spells its pitch with a sharp or none, so
-    // each expectation below is the pitch of the name on the left.
+    // Asking for sharps spells a pitch with a sharp or none, so each
+    // expectation below is the pitch of the name on the left.
     void expectPitch(Map<String, String> names) {
       for (final MapEntry(key: name, value: pitch) in names.entries) {
-        expect(transposeRoot(name, 12), equals(pitch), reason: name);
+        expect(
+          transposeRoot(name, 0, accidentals: AccidentalPreference.sharps),
+          equals(pitch),
+          reason: name,
+        );
       }
     }
 
@@ -55,6 +59,18 @@ void main() {
 
     test('reads the German H with an accidental', () {
       expectPitch({'H': 'B', 'Hb': 'A#', 'H#': 'C'});
+    });
+
+    test('leaves a name that does not move as written', () {
+      for (final name in ['Es', 'Cb', 'F##', 'H', 'gis', 'B♭']) {
+        expect(transposeRoot(name, 0), equals(name));
+        expect(transposeRoot(name, 12), equals(name));
+      }
+    });
+
+    test('writes sharps up and flats down', () {
+      expect(transposeRoot('C', 1), equals('C#'));
+      expect(transposeRoot('C', -11), equals('Db'));
     });
 
     test('keeps a lower case name in lower case', () {

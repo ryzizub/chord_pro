@@ -13,6 +13,22 @@
   `Es`, `Bes`, `F##`. `[Es]` was the chord `E` with the extension `s`.
 * A lower case root stays in lower case in `Chord.transpose` and
   `transposeRoot`: `f` up two semitones is `g`, not `G`.
+* `Song.transposed` names the chords and the key as a musician expects them in
+  the new key: C to F turns `Eb` into `Ab` and `E/G#` into `A/C#`. A song
+  without a `{key}` gets sharps on the way up and flats on the way down, and so
+  do `Chord.transpose` and `transposeRoot`. Pass
+  `accidentals: AccidentalPreference.sharps`, which is no longer the default,
+  to get sharps everywhere as before.
+  Spec: <https://www.chordpro.org/chordpro/keys_and_transpositions/>
+* A transposition by 0 or by full octaves changes no name unless you pass
+  `accidentals` or `forceCommonKeys`. It used to write everything in sharps.
+* `forceCommonKeys` only acts on the key, and the chords follow the key. It no
+  longer turns the `C#m` of a song in E into `Dbm`. On a single chord it needs
+  the new `key` argument.
+* `Song.transposed` keeps `Metadata.transpose`. It used to reset it to 0 while
+  the `{transpose}` of the song still applied.
+* `DiagnosticCode` has the new value `invalidKey`. Add a case for it to any
+  exhaustive `switch`.
 
 ### New
 
@@ -22,6 +38,10 @@
   `soundingKey` are the `key.print` and `key.sound` of ChordPro.
   `Song.pitchChanges` lists every place where one of them changes.
   Spec: <https://www.chordpro.org/chordpro/keys_and_transpositions/>
+* `Chord.transpose` takes the `key` that the chord stands in and names the new
+  chord by it.
+* A `{key}` that names no key (`{key: Chorus}`), or one in lower case
+  (`{key: am}`), is reported as `DiagnosticCode.invalidKey`.
 * `Chord.isRootless` tells a chord of only a bass (`/B`) from other chords.
 * A Roman numeral may start with an accidental: `bVII`, `#IV`.
 
@@ -41,6 +61,7 @@
 * `C6/9` keeps the whole `6/9` in `Chord.extension`, and `Co7` has the quality
   `o`.
 * `Bbb5` up two semitones is `C(b5)`, not `Cb5`, which is another chord.
+* A key in lower case or with a mode (`am`, `D dorian`) moves with the chords.
 
 ## 0.9.0
 

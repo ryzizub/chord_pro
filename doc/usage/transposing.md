@@ -6,10 +6,33 @@ Shift every chord by N semitones:
 final upTwo = ChordPro.parseSong(source).transposed(2);
 ```
 
-`transposed` normalises chord spelling as well as pitch: every letter chord comes back spelled according to `accidentals` (sharps by default). That makes a zero-step call the way to respell a song without moving it:
+The new names follow the `{key}` of the song:
+
+```dart
+final song = ChordPro.parseSong('{key: C}\n[C]One [Eb]two [E/G#]three');
+song.transposed(5); // key F: F, Ab, A/C#
+song.transposed(7); // key G: G, Bb, B/D#
+```
+
+Without a `{key}`, chords get sharps on the way up and flats on the way down.
+
+Ask for sharps or flats to get them everywhere, also without moving the song:
 
 ```dart
 final inFlats = song.transposed(0, accidentals: AccidentalPreference.flats);
+```
+
+A song in an uncommon key can be written in the common one:
+
+```dart
+final song = ChordPro.parseSong('{key: D#}\n[D#]One [G#]two');
+song.transposed(0, forceCommonKeys: true); // key Eb: Eb, Ab
+```
+
+A single chord takes the key as an argument:
+
+```dart
+Chord.tryParse('Eb')!.transpose(7, key: 'C'); // Bb
 ```
 
 A bracket that is no chord, such as `[Chorus]` or `[D.C.]`, stays as written.
