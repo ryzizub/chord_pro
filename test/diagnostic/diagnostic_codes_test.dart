@@ -77,6 +77,33 @@ void main() {
       expect(result.songs.first.metadata.capo, isNull);
     });
 
+    test('a name in a grid that is no chord', () {
+      // The reference implementation reports the same names.
+      final result = ChordPro.parse(
+        '{sog}\n'
+        '[Bar] [C] | C . Foo~G [Foo] | (Baz) *Solo G~*x . | [*Coda] [Fin]\n'
+        '| N.C. . / %{key} | % . %% . |\n'
+        '|s dn . up x |\n'
+        '{eog}\n[Foo]la',
+      );
+      expect(
+        result.diagnostics.map((d) => d.code),
+        everyElement(DiagnosticCode.unknownChord),
+      );
+      expect(
+        [
+          for (final d in result.diagnostics)
+            (d.span.column, d.span.length, d.message),
+        ],
+        equals([
+          (1, 5, 'Unknown chord "Bar". Write [*Bar] for a text.'),
+          (17, 5, 'Unknown chord "Foo". Write *Foo for a text.'),
+          (31, 5, 'Unknown chord "(Baz)". Write *(Baz) for a text.'),
+          (60, 5, 'Unknown chord "Fin". Write [*Fin] for a text.'),
+        ]),
+      );
+    });
+
     test('a bracket that is no chord, once for each text and song', () {
       final result = ChordPro.parse('''
 [Chorus]la [C stop]la [Chorus]la

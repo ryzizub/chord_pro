@@ -37,6 +37,7 @@ The parser is more lenient than the published spec in a few places. Each extensi
 | Two songs of which the first has only metadata, `{title: A}` `{ns}` `{title: B}` | — | They are two songs, because "the current song, if any, is complete"; the reference implementation joins them. |
 | A grid line that starts with `:\|`, or has it after the left margin, as in `A :\| C . \|` | — | The first bar line is the end of a repeat; the reference implementation puts the `:` into the left margin. |
 | `{`, `}` and `}{` in a grid line | `\|:`, `:\|`, `:\|:` | The older repeat symbols, as in the reference implementation. |
+| `(C)`, `C,G`, `\|C` in a cell of a grid | `C`, `C~G` | Read as chords that move with the song, as in a bracket. The reference implementation takes them for no chord. |
 | `*text` in a cell of a grid    | —                    | The text without the `*`, as `[*text]` in lyrics and as in the reference implementation. |
 | `{start_of_grid: 4x0}`         | —                    | A shape without cells is reported as `invalidNumericValue`, like `0`, and the preceding shape applies; the reference implementation takes it. |
 | `{new_song}` in a section hidden by its selector | —  | Starts the next song; the reference implementation skips it and joins the two songs. |

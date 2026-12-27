@@ -8,13 +8,15 @@ import 'package:chord_pro/src/ast/titles_alignment.dart';
 import 'package:chord_pro/src/ast/transpose_qualifier.dart';
 import 'package:chord_pro/src/chord/chord.dart';
 import 'package:chord_pro/src/chord/chord_definition.dart';
-import 'package:chord_pro/src/chord/chord_text.dart';
 import 'package:chord_pro/src/chord/key_name.dart';
 import 'package:chord_pro/src/chord/note_name.dart';
 import 'package:chord_pro/src/directive/directive.dart';
 import 'package:chord_pro/src/directive/image_directive.dart';
+import 'package:chord_pro/src/grid/grid_line.dart';
+import 'package:chord_pro/src/grid/grid_transposer.dart';
 import 'package:chord_pro/src/inline/inline_token.dart';
 import 'package:chord_pro/src/inline/inline_tokenizer.dart';
+import 'package:chord_pro/src/inline/inline_transposer.dart';
 import 'package:chord_pro/src/source/raw_line.dart';
 import 'package:chord_pro/src/source/source_span.dart';
 import 'package:chord_pro/src/util/equality.dart';
@@ -368,15 +370,7 @@ class Song {
     if (section.isChorusRecall) {
       return [if (_chorusBefore(section, sections) != null) section.span];
     }
-    return section.lines
-        .where(
-          (line) =>
-              section.kind == SectionKind.grid ||
-              line.tokens
-                  .whereType<ChordToken>()
-                  .any((token) => token.chords.isNotEmpty),
-        )
-        .map((line) => line.span);
+    return section.lines.where(_hasChord).map((line) => line.span);
   }
 
   /// The pitch at the first chord between a `{key}` and the next one, or the
@@ -422,6 +416,20 @@ class Song {
         Object.hashAll(pitchChanges),
         mapHash(_recalls),
       );
+}
+
+/// Whether a chord stands on [line], in the text or in a grid.
+bool _hasChord(Line line) {
+  final grid = line.grid;
+  final tokens = [...line.tokens, ...?grid?.leftMargin, ...?grid?.rightMargin];
+  final cells = grid?.tokens.whereType<GridCell>() ?? const <GridCell>[];
+  return tokens
+          .whereType<ChordToken>()
+          .any((token) => token.chords.isNotEmpty) ||
+      cells
+          .expand((cell) => cell.parts)
+          .whereType<GridChord>()
+          .any((part) => part.chords.isNotEmpty);
 }
 
 /// Whether [change] stands after [span] in the source.
@@ -558,7 +566,7 @@ Section _transposeSection(Section section, _MoveChord move) => Section(
 Line _transposeLine(Line line, _MoveChord move) {
   Chord moveHere(Chord chord) => move(chord, line.span);
   final tokens = List<InlineToken>.unmodifiable(
-    line.tokens.map((token) => _transposeToken(token, moveHere)),
+    line.tokens.map((token) => moveChordsOf(token, moveHere)),
   );
   switch (line.kind) {
     case LineKind.structured:
@@ -583,22 +591,18 @@ Line _transposeLine(Line line, _MoveChord move) {
         span: line.span,
       );
     case LineKind.verbatim:
+      final grid = line.grid;
+      if (grid == null) return line;
+      final moved = moveGridLine(grid, line.verbatim!, moveHere);
+      return Line.verbatim(
+        verbatim: moved.text,
+        grid: moved.grid,
+        span: line.span,
+      );
     case LineKind.layoutBreak:
     case LineKind.columns:
       return line;
   }
-}
-
-InlineToken _transposeToken(InlineToken token, Chord Function(Chord) move) {
-  if (token is! ChordToken) return token;
-  final chords = List<Chord>.unmodifiable(token.chords.map(move));
-  if (listEquals(chords, token.chords)) return token;
-  return ChordToken(
-    raw: replaceChords(token.raw, token.chords, chords),
-    chord: token.chord == null ? null : chords.single,
-    chords: chords,
-    span: token.span,
-  );
 }
 
 /// The text of the comment [line] with the brackets of its new [tokens].

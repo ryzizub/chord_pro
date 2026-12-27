@@ -368,8 +368,8 @@ Attributes:
   - [x] In lyric / grid bodies the bracket token `[^]` is emitted as a `ChordRecallToken` in the inline token stream. (chordchanges, since 6.070) **Advancing the cc-set cursor is a rendering concern — `ChordRecallToken` is the signal to do so.**
 
 Grid body tokens (whitespace-separated). Surfaced on `Line.grid`, next to the
-text on `Line.verbatim`. `Song.transposed` leaves grid chords at their
-original pitch; recorded in `doc/reference/limitations.md`.
+text on `Line.verbatim`. `Song.transposed` moves the chords in both. (env_grid,
+verbatim: "The chords are subject to transposition.")
 
 - [x] Chord symbols.
 - [x] `.` empty cell.

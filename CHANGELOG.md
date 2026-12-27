@@ -101,6 +101,11 @@
   `{key: D}` changes the key and `{start_of_verse}` starts a verse. Handle
   the other values of `Line.kind` in a grid section.
   Spec: <https://www.chordpro.org/chordpro/directives-env_grid/>
+* The chords of a grid move with the song in `Song.transposed`. The text on
+  `Line.verbatim` has the new names too: `| C . G . |` up two semitones is
+  `| D . A . |`. They used to stay at their old pitch. If you move the text of
+  a grid yourself, leave that out.
+  Spec: <https://www.chordpro.org/chordpro/directives-env_grid/>
 
 ### New
 
@@ -133,6 +138,8 @@
   `parseGridLine` reads a single line. `Line.kind` is still
   `LineKind.verbatim` and `Line.verbatim` still has the text.
   Spec: <https://www.chordpro.org/chordpro/directives-env_grid/>
+* A name in a cell of a grid that is no chord is reported as
+  `DiagnosticCode.unknownChord`. Write `*text` for a text.
 * `Section.gridShape` is the shape that applies to a grid: its own, else that
   of the preceding grid in the song, else `1+4x4+1`.
   Spec: <https://www.chordpro.org/chordpro/directives-env_grid/>

@@ -810,6 +810,21 @@ real chorus
       ]);
     });
 
+    test('[§6.4-grid.transpose] the chords of a grid are transposed', () {
+      final line = ChordPro.parseSong('{sog}\n[C] | C . G~Am . |\n{eog}')
+          .transposed(2)
+          .sections
+          .single
+          .lines
+          .single;
+      expect(line.verbatim, '[D] | D . A~Bm . |');
+      final chords = line.grid!.tokens
+          .whereType<GridCell>()
+          .expand((cell) => cell.parts)
+          .whereType<GridChord>();
+      expect(chords.map((chord) => chord.text), ['D', 'A', 'Bm']);
+    });
+
     test('[§6.4-grid.bars] every bar symbol of a grid', () {
       expect(
         _gridTokens('| || |. |: :| :|:').cast<GridBar>().map((b) => b.kind),

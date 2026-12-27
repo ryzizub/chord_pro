@@ -16,6 +16,7 @@ import 'package:chord_pro/src/directive/directive.dart';
 import 'package:chord_pro/src/directive/directive_parser.dart';
 import 'package:chord_pro/src/directive/image_directive.dart';
 import 'package:chord_pro/src/directive/kv_parser.dart';
+import 'package:chord_pro/src/grid/grid_line.dart';
 import 'package:chord_pro/src/grid/grid_parser.dart';
 import 'package:chord_pro/src/inline/inline_token.dart';
 import 'package:chord_pro/src/inline/inline_tokenizer.dart';
@@ -174,24 +175,49 @@ class _Assembler {
       );
     }
     open!.addLine(line);
-    _checkChords(open!.lastTokens);
+    _checkChords(open!.lastLine);
   }
 
-  /// Reports each bracket in [tokens] that is no chord (Song.pm:3071).
-  void _checkChords(List<InlineToken> tokens) {
-    for (final token in tokens.whereType<ChordToken>()) {
-      final text = token.raw;
-      if (token.chords.isNotEmpty || _expectedText.hasMatch(text)) continue;
-      if (!unknownChords.add(text)) continue;
-      diagnostics.add(
-        Diagnostic(
-          severity: DiagnosticSeverity.warning,
-          code: DiagnosticCode.unknownChord,
-          message: 'Unknown chord "$text". Write [*$text] for a text.',
-          span: token.span,
-        ),
-      );
+  /// Reports each name on [line] that should be a chord and is none
+  /// (Song.pm:3071).
+  void _checkChords(Line line) {
+    final grid = line.grid;
+    line.tokens.forEach(_checkToken);
+    if (grid == null) return;
+    grid.leftMargin.forEach(_checkToken);
+    grid.tokens.whereType<GridCell>().forEach(_checkCell);
+    grid.rightMargin.forEach(_checkToken);
+  }
+
+  void _checkToken(InlineToken token) {
+    if (token is! ChordToken || token.chords.isNotEmpty) return;
+    _reportUnknown(token.raw, token.span, asText: '[*${token.raw}]');
+  }
+
+  /// Checks the names in a [cell] of the line being added.
+  void _checkCell(GridCell cell) {
+    final start = cell.span.column - 1;
+    final written =
+        current.text.substring(start, start + cell.span.length).split('~');
+    for (final (index, part) in cell.parts.indexed) {
+      if (part is! GridChord || part.chords.isNotEmpty) continue;
+      // `*text` is a text on purpose, as `[*text]` is in lyrics.
+      if (written[index].startsWith('*')) continue;
+      final name = _bracketedName.firstMatch(part.text)?[1] ?? part.text;
+      _reportUnknown(name, cell.span, asText: '*$name');
     }
+  }
+
+  void _reportUnknown(String name, SourceSpan span, {required String asText}) {
+    if (_expectedText.hasMatch(name) || !unknownChords.add(name)) return;
+    diagnostics.add(
+      Diagnostic(
+        severity: DiagnosticSeverity.warning,
+        code: DiagnosticCode.unknownChord,
+        message: 'Unknown chord "$name". Write $asText for a text.',
+        span: span,
+      ),
+    );
   }
 
   /// Ends the file. A `{new_song}` with nothing after it starts no song, so
@@ -562,7 +588,7 @@ class _Assembler {
       if ((directive.value ?? '').isEmpty) return;
       final section = _looseSection(directive.span)
         ..addCommentLine(directive, commentStyle, source: current);
-      _checkChords(section.lastTokens);
+      _checkChords(section.lastLine);
       return;
     }
 
@@ -1074,8 +1100,8 @@ class _OpenSection {
     return RawLine(number: line.number, text: brackets.apply(line.text));
   }
 
-  /// The tokens of the line that was added last.
-  List<InlineToken> get lastTokens => _lines.last.tokens;
+  /// The line that was added last.
+  Line get lastLine => _lines.last;
 
   /// Adds the comment [directive], which stands in the line [source].
   void addCommentLine(
@@ -1263,6 +1289,9 @@ String _applyPreprocessors(String source, List<Preprocessor> preprocessors) {
 /// The name and the selector of a directive after its `{`. Spaces and colons
 /// may stand before them (Song.pm:1519).
 final RegExp _directiveHead = RegExp(r'[:\s]*[^:\s}]+');
+
+/// The name in a cell `[C]` of a grid.
+final RegExp _bracketedName = RegExp(r'^\[(.+)\]$');
 
 /// A bracket that is no chord on purpose: a rest (`n.c.`) or one with a
 /// metadata substitution in it (`%{key}`).

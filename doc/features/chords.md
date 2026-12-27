@@ -80,4 +80,6 @@ String fromGerman(String line) => line.replaceAllMapped(
 final song = ChordPro.parseSong(source, preprocessors: [fromGerman]);
 ```
 
+A preprocessor sees one line and does not know that it stands in a grid. So this one leaves the cells of a `{start_of_grid}` alone: `| B . H7 |` still has a B natural and no B flat. Write `Bb` and `B` there.
+
 [cp_chords]: https://www.chordpro.org/chordpro/chordpro-chords/

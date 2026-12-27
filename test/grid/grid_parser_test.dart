@@ -26,6 +26,13 @@ String describe(GridToken token) => switch (token) {
 String tokens(String text, {bool notesMode = false}) =>
     parse(text, notesMode: notesMode).tokens.map(describe).join(' ');
 
+/// The chords in each cell of [line] that is not empty, by its text.
+Map<String, String> chordsByText(String line) => {
+      for (final cell in parse(line).tokens.whereType<GridCell>())
+        for (final part in cell.parts.whereType<GridChord>())
+          part.text: part.chords.join(' '),
+    };
+
 String margin(List<InlineToken> tokens) => tokens
     .map(
       (t) => switch (t) {
@@ -100,6 +107,21 @@ void main() {
       final chord = cell.parts.single as GridChord;
       expect(chord.text, 'Am7');
       expect(chord.chord, Chord.tryParse('Am7'));
+    });
+
+    test('a chord with something around it keeps its text', () {
+      // Each of them moves with the song, see song_grid_transpose_test.dart.
+      expect(chordsByText('| (C) [(D)] <b>E</b> F,G |A . |1,2 *B |'), {
+        '(C)': 'C',
+        '(D)': 'D',
+        '<b>E</b>': 'E',
+        'F,G': 'F G',
+        '|A': 'A',
+        '|1,2': '',
+        'B': '',
+      });
+      final several = parse('| F,G |').tokens[1] as GridCell;
+      expect((several.parts.single as GridChord).chord, isNull);
     });
 
     test('a name that is no chord keeps its text', () {
