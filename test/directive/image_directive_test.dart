@@ -50,6 +50,39 @@ void main() {
       expect(image.attributes['label'], 'My Caption');
     });
 
+    test('a first word without `=` is the file name', () {
+      ImageDirective parse(String value) =>
+          parseImageDirective(value, span: span)!;
+
+      expect(parse('score.png').src, 'score.png');
+      expect(parse('"score.png"').attributes, {'src': 'score.png'});
+      expect(
+        parse('"my pic.png" width=100').attributes,
+        {'src': 'my pic.png', 'width': '100'},
+      );
+      expect(parse("'my pic.png'").src, 'my pic.png');
+      expect(
+        parse('"https://example.org/a?b=c" scale=50%').attributes,
+        {'src': 'https://example.org/a?b=c', 'scale': '50%'},
+      );
+      expect(
+        parse('https://example.org/a?b=c scale=50%').src,
+        'https://example.org/a?b=c',
+      );
+    });
+
+    test('a backslash stays in a file name', () {
+      // The path is the example on the page of the directive.
+      const path = r'C:\Users\Me\Documents\myimage.png';
+      for (final value in ['"$path"', 'src="$path"', path, 'src=$path']) {
+        expect(parseImageDirective(value, span: span)!.src, path);
+      }
+      expect(
+        parseImageDirective(r'"C:\new\\a \"b\".png"', span: span)!.src,
+        r'C:\new\a "b".png',
+      );
+    });
+
     test('returns null for an empty body', () {
       expect(parseImageDirective('', span: span), isNull);
     });

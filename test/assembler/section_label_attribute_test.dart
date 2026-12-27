@@ -19,6 +19,36 @@ void main() {
       expect(ChordPro.parseSong(src).sections.single.label, 'Verse 1');
     });
 
+    test('a label that contains key=value is one label', () {
+      const src = '{sov: Verse 1 of x=2}\nLine\n{eov}\n'
+          '{chorus: Final x=2}';
+      final sections = ChordPro.parseSong(src).sections;
+      expect(
+        sections.map((s) => s.label),
+        ['Verse 1 of x=2', 'Final x=2'],
+      );
+      expect(sections.map((s) => s.attributes), everyElement(isEmpty));
+    });
+
+    test(r'`\n` starts a new line in every form of a label', () {
+      const src = r'''
+{sov: label="Verse 1\nAll"}
+Line
+{eov}
+{sov: Verse 1\nAll}
+Line
+{eov}
+{sov: label=Verse\nAll}
+Line
+{eov}
+{chorus: Final\nAll}
+''';
+      expect(
+        ChordPro.parseSong(src).sections.map((s) => s.label),
+        ['Verse 1\nAll', 'Verse 1\nAll', 'Verse\nAll', 'Final\nAll'],
+      );
+    });
+
     test('chorus with label and extra attrs surfaces in attributes map', () {
       const src =
           '{start_of_chorus: label="Final" foo=bar}\nL\n{end_of_chorus}';

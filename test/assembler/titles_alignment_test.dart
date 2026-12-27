@@ -38,6 +38,13 @@ void main() {
       );
     });
 
+    test('an unknown value keeps the value before it', () {
+      expect(
+        ChordPro.parseSong('{titles: right}\n{titles: middle}').titlesAlignment,
+        TitlesAlignment.right,
+      );
+    });
+
     test('no {titles} directive -> null', () {
       expect(ChordPro.parseSong('{title: A}').titlesAlignment, isNull);
     });

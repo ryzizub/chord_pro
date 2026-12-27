@@ -20,6 +20,7 @@ import 'package:chord_pro/src/source/preprocessor.dart';
 import 'package:chord_pro/src/source/raw_line.dart';
 import 'package:chord_pro/src/source/scanner.dart';
 import 'package:chord_pro/src/source/source_span.dart';
+import 'package:chord_pro/src/util/falsy.dart';
 
 /// Parses [source] into one or more [Song]s plus diagnostics.
 ///
@@ -209,7 +210,7 @@ class _Assembler {
     if (_hasSong) finishSong();
     // The optional `toc=` attribute (ChordPro 6.040) is for the new song.
     final toc = parseKv(directive.value ?? '')['toc'];
-    if (toc != null) pendingTocSuppressed = _isFalsy(toc);
+    if (toc != null) pendingTocSuppressed = isFalsy(toc);
   }
 
   /// Flushes all per-song state into a [Song]. New per-song state must be
@@ -433,24 +434,36 @@ class _Assembler {
     // Title-block alignment hint (legacy `{titles}` directive,
     // Song.pm:2204).
     if (name == 'titles' && directive.value != null) {
-      if (applies) titlesAlignment = parseTitlesAlignment(directive.value!);
+      // An unknown value changes nothing (Song.pm:2373).
+      final alignment = parseTitlesAlignment(directive.value!);
+      if (applies && alignment != null) titlesAlignment = alignment;
       return true;
     }
 
-    // Diagrams setting. `{g}` is the spec-listed shorthand for
-    // `{diagrams}` per Song.pm:1339.
-    if (name == 'diagrams' || name == 'g') {
-      if (applies) diagrams = DiagramsSetting.fromValue(directive.value);
+    // Diagrams setting. `{grid}` and its short form `{g}` are obsolete
+    // names of `{diagrams}`
+    // (https://www.chordpro.org/chordpro/directives-grid_legacy/).
+    if (name == 'diagrams' || name == 'grid' || name == 'g') {
+      if (applies) _setDiagrams(DiagramsSetting.fromValue(directive.value));
       return true;
     }
 
     // Legacy `{no_grid}` / `{ng}` — obsolete since 6.020 but still
     // accepted; equivalent to `{diagrams: off}` (Song.pm:1339).
     if (name == 'no_grid' || name == 'ng') {
-      if (applies) diagrams = const DiagramsSetting(enabled: false);
+      if (applies) _setDiagrams(const DiagramsSetting(enabled: false));
       return true;
     }
     return false;
+  }
+
+  /// Applies [setting]. A setting without a position keeps the position
+  /// that an earlier directive gave (Song.pm:2410).
+  void _setDiagrams(DiagramsSetting setting) {
+    diagrams = DiagramsSetting(
+      enabled: setting.enabled,
+      position: setting.position ?? diagrams?.position,
+    );
   }
 
   /// Handles a directive whose selector does not apply.
@@ -589,7 +602,7 @@ class _Assembler {
     }
     _closeLoose();
     final attrs = parseKv(directive.value ?? '', defaultKey: 'label');
-    final label = attrs.remove('label');
+    final label = _takeLabel(attrs);
     sections.add(
       Section(
         kind: SectionKind.chorus,
@@ -631,7 +644,7 @@ class _Assembler {
     // always wins.
     final defaultKey = startKind.kind == SectionKind.grid ? 'shape' : 'label';
     final attrs = parseKv(directive.value ?? '', defaultKey: defaultKey);
-    final label = attrs.remove('label');
+    final label = _takeLabel(attrs);
     return _OpenSection(
       kind: startKind.kind,
       customKind: startKind.customKind,
@@ -732,6 +745,13 @@ bool _endsVerbatim(RawLine line, Directive? directive, _StartKind kind) {
 }
 
 final RegExp _spaceBeforeName = RegExp(r'^\s*\{[:\s]');
+
+/// Removes the label from [attrs] and returns it, or `null` when there is
+/// none. "The label text may contain `\n` sequences to produce multi-line
+/// labels", in quotes or not.
+/// Spec: https://www.chordpro.org/chordpro/directives-env/
+String? _takeLabel(Map<String, String> attrs) =>
+    attrs.remove('label')?.replaceAll(r'\n', '\n');
 
 /// Whether [name] is the `{new_song}` song boundary or its `{ns}` alias.
 bool _isSongBoundary(String name) => name == 'new_song' || name == 'ns';
@@ -1109,25 +1129,6 @@ int _firstWhitespace(String s) {
   return -1;
 }
 
-/// Returns `true` when [value] is in the ChordPro falsy keyword set
-/// (`0`, `false`, `null`, `no`, `none`, `off`, or the empty string,
-/// case-insensitive). Returns `false` for an absent attribute (Dart
-/// `null`).
-///
-/// Mirrors `key_value_pairs/` from the spec: any non-empty value not in
-/// the falsy set is truthy.
-bool _isFalsy(String? value) {
-  if (value == null) return false;
-  final v = value.trim().toLowerCase();
-  return v.isEmpty ||
-      v == '0' ||
-      v == 'false' ||
-      v == 'null' ||
-      v == 'no' ||
-      v == 'none' ||
-      v == 'off';
-}
-
 /// Applies [preprocessors] to each physical line in [source] and rejoins
 /// with `\n`. Line endings are normalised to `\n` before splitting so
 /// Windows (`\r\n`) and classic Mac (`\r`) inputs are handled uniformly.
@@ -1148,8 +1149,9 @@ String _applyPreprocessors(String source, List<Preprocessor> preprocessors) {
   return result.toString();
 }
 
-/// The name and the selector of a directive after its `{`.
-final RegExp _directiveHead = RegExp(r'\s*[^:\s}]+');
+/// The name and the selector of a directive after its `{`. Spaces and colons
+/// may stand before them (Song.pm:1519).
+final RegExp _directiveHead = RegExp(r'[:\s]*[^:\s}]+');
 
 /// A bracket that is no chord on purpose: a rest (`n.c.`) or one with a
 /// metadata substitution in it (`%{key}`).

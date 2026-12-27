@@ -638,8 +638,6 @@ x
         );
         expect(s.sections.single.label, 'Verse 1\nAll');
       },
-      skip: r'AUDIT: `\n` in a label is read as `n`. '
-          'Recorded in doc/reference/limitations.md.',
     );
 
     test('[§6.1d] custom env `start_of_<X>` preserved as SectionKind.custom',
@@ -1238,8 +1236,6 @@ void _imageDirective() {
         expect(image.src, 'my score.png');
         expect(image.width, '100');
       },
-      skip: 'AUDIT: a file name without `src=` is torn into attribute keys. '
-          'Recorded in doc/reference/limitations.md.',
     );
 
     test('[§10.b] width / height / scale captured as strings', () {
@@ -1434,8 +1430,10 @@ void _outputLayout() {
       );
     });
 
-    test('[§11.h] `{g}` alias for `{diagrams}`', () {
+    test('[§11.h] `{grid}` / `{g}` alias for `{diagrams}`', () {
       expect(ChordPro.parseSong('{g: off}').diagrams?.enabled, isFalse);
+      expect(ChordPro.parseSong('{grid: off}').diagrams?.enabled, isFalse);
+      expect(ChordPro.parseSong('{grid}').diagrams?.enabled, isTrue);
     });
 
     test('[§11.i] `{no_grid}` / `{ng}` disable diagrams (legacy, since 3.6)',

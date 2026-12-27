@@ -172,32 +172,22 @@ class ImageDirective {
   int get hashCode => Object.hash(span, mapHash(attributes));
 }
 
-/// Whether [name] carries no attribute name at all once surrounding
-/// quotes and whitespace are removed — `{image: ""}` parses to a single
-/// attribute whose name is `""`.
-bool _isBlankAttributeName(String name) {
-  var trimmed = name.trim();
-  while (trimmed.length >= 2 &&
-      (trimmed.startsWith('"') && trimmed.endsWith('"') ||
-          trimmed.startsWith("'") && trimmed.endsWith("'"))) {
-    trimmed = trimmed.substring(1, trimmed.length - 1).trim();
-  }
-  return trimmed.isEmpty;
-}
-
 /// Parses the body of an `{image: …}` directive.
 ///
-/// Returns `null` when [value] is empty or carries no usable attribute —
+/// `{image: "score.png"}` is the same as `{image: src="score.png"}`.
+/// Spec: https://www.chordpro.org/chordpro/directives-image/
+///
+/// Returns `null` when [value] is empty or holds only an empty file name:
 /// `{image: ""}` names nothing, so it is malformed rather than an image
-/// with no source. Duplicated attributes are kept; the last value for a
-/// key wins.
+/// with no source. When an attribute stands there twice, the last value
+/// wins.
 ImageDirective? parseImageDirective(
   String value, {
   required SourceSpan span,
 }) {
-  if (value.isEmpty) return null;
-  final attrs = parseKv(value);
-  if (attrs.keys.every(_isBlankAttributeName)) return null;
+  final attrs = parseKv(value, fileKey: 'src');
+  if (attrs.isEmpty) return null;
+  if (attrs.length == 1 && attrs['src']?.trim() == '') return null;
   return imageDirectiveOf(attrs, span: span);
 }
 
