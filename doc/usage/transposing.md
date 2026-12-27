@@ -61,7 +61,48 @@ pitch.printedKey; // Db, the key of the printed chords
 pitch.soundingKey; // Eb, the key that you hear
 ```
 
-The chords themselves stay as written: `{transpose}` is not applied to them. `pitchAt` also takes the `span` of a section, such as a chorus recall.
+`pitchAt` also takes the `span` of a section, such as a chorus recall.
+
+## The song as it is played
+
+The chords of a parsed song are as written. `resolved` applies each `{transpose}` to the chords after it:
+
+```dart
+final song = ChordPro.parseSong('''
+{key: C}
+{capo: 2}
+[C]First line
+{transpose: 1}
+[C]Second line
+''');
+
+song.resolved(); // C, Db
+song.resolved(semitones: 2); // D, Eb
+song.resolved(decapo: true); // D, Eb: the chords without the capo
+```
+
+Nothing is left to apply in the new song. `pitchAt` gives the key as it is played, and resolving it again changes nothing.
+
+The letter of `{transpose: 1s}` or `{transpose: 1f}` asks for sharps or flats. Your own `accidentals` win over it.
+
+A `{chorus}` has no lines. `recalledChorus` gives them at the pitch of the recall:
+
+```dart
+final song = ChordPro.parseSong('''
+{key: C}
+{start_of_chorus}
+[C]Sing it
+{end_of_chorus}
+{transpose: 2}
+{chorus}
+''');
+
+final played = song.resolved();
+for (final section in played.sections) {
+  final shown = played.recalledChorus(section) ?? section;
+  // The chorus in C, then the chorus in D.
+}
+```
 
 ## Conditional selectors
 

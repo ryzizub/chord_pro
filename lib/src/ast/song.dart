@@ -5,6 +5,7 @@ import 'package:chord_pro/src/ast/metadata.dart';
 import 'package:chord_pro/src/ast/section.dart';
 import 'package:chord_pro/src/ast/song_pitch.dart';
 import 'package:chord_pro/src/ast/titles_alignment.dart';
+import 'package:chord_pro/src/ast/transpose_qualifier.dart';
 import 'package:chord_pro/src/chord/chord.dart';
 import 'package:chord_pro/src/chord/chord_definition.dart';
 import 'package:chord_pro/src/chord/chord_text.dart';
@@ -31,7 +32,22 @@ class Song {
     this.titlesAlignment,
     this.diagrams,
     this.pitchChanges = const [],
-  });
+  }) : _recalls = const {};
+
+  // Copies [source] with everything that a transposition changes replaced.
+  Song._moved(
+    Song source, {
+    required this.metadata,
+    required this.sections,
+    required this.chordDefinitions,
+    required this.pitchChanges,
+    required Map<SourceSpan, _RecalledLines> recalls,
+  })  : directives = source.directives,
+        formatting = source.formatting,
+        tocSuppressed = source.tocSuppressed,
+        titlesAlignment = source.titlesAlignment,
+        diagrams = source.diagrams,
+        _recalls = recalls;
 
   /// Structured metadata collected from the song's directives.
   final Metadata metadata;
@@ -80,12 +96,17 @@ class Song {
   /// section that is suppressed. Use [pitchAt] to find the one for a line.
   final List<SongPitch> pitchChanges;
 
+  /// The lines of the recalled choruses that differ from those of the chorus,
+  /// by the span of the recall. Only [resolved] makes them: a recall may stand
+  /// at another pitch than its chorus.
+  final Map<SourceSpan, _RecalledLines> _recalls;
+
   /// The key, capo and transposition in effect at [span], such as the
   /// `Line.span` of a line or the `Section.span` of a chorus recall.
   ///
-  /// The chords of the song are as written: `{transpose}` is not applied to
-  /// them. A line sounds [SongPitch.transposition] semitones higher than its
-  /// chords say, plus the frets of [SongPitch.capo].
+  /// A line sounds [SongPitch.transposition] semitones higher than its chords
+  /// say, plus the frets of [SongPitch.capo], because `{transpose}` is not
+  /// applied to the chords of a parsed song. [resolved] applies it.
   SongPitch pitchAt(SourceSpan span) {
     var pitch = const SongPitch();
     for (final change in pitchChanges) {
@@ -132,50 +153,244 @@ class Song {
   /// unchanged, so a `{key: G}` directive in that stream keeps its
   /// source value and can disagree with the transposed [Metadata.keys].
   /// Read the key from [metadata] or [pitchAt], not from [directives]. A
-  /// `{transpose}` in the song still applies on top of the new chords.
+  /// `{transpose}` in the song still applies on top of the new chords; use
+  /// [resolved] to apply it too.
   ///
   /// Spec: <https://www.chordpro.org/chordpro/keys_and_transpositions/>
   Song transposed(
     int semitones, {
     AccidentalPreference? accidentals,
     bool forceCommonKeys = false,
+  }) =>
+      _move(
+        _Move(
+          semitones,
+          accidentals: accidentals,
+          forceCommonKeys: forceCommonKeys,
+        ),
+      );
+
+  /// Returns a new [Song] with the chords as they are played: every
+  /// `{transpose}` is applied to the chords after it, and [semitones] on top.
+  ///
+  /// With [decapo] the `{capo}` in effect is applied too, which gives the
+  /// chords to play without a capo. Mirrors the `decapo` setting of ChordPro.
+  ///
+  /// The names follow the key at each line, as with [transposed]. The letter
+  /// of a `{transpose: 2f}` decides whether the chords are written in sharps
+  /// or in flats, while the keys keep their usual names. Without a letter and
+  /// without a `{key}` the names have sharps when the sum of all
+  /// transpositions is positive and flats when it is negative. [accidentals]
+  /// works as in [transposed] and wins over the letter, and so does
+  /// [forceCommonKeys].
+  ///
+  /// Nothing is left to apply in the new song: [pitchAt] gives the key as it
+  /// is played and no transposition, and with [decapo] no capo. Resolving it
+  /// again gives an equal song. Each of [Metadata.keys] is the key of the
+  /// first chord after its `{key}`. [directives] stay as in the source.
+  ///
+  /// A chorus recall has no lines of its own; [recalledChorus] gives them at
+  /// the pitch of the recall.
+  ///
+  /// Spec: <https://www.chordpro.org/chordpro/directives-transpose/>
+  Song resolved({
+    int semitones = 0,
+    AccidentalPreference? accidentals,
+    bool forceCommonKeys = false,
+    bool decapo = false,
+  }) =>
+      _move(
+        _Move(
+          semitones,
+          accidentals: accidentals,
+          forceCommonKeys: forceCommonKeys,
+          isResolving: true,
+          decapo: decapo,
+        ),
+      );
+
+  /// The chorus that [recall] repeats: the last one before it, with the label
+  /// of the recall if it has one.
+  ///
+  /// In a [resolved] song the chords have the pitch of the recall, which is
+  /// not that of the chorus when a `{transpose}` stands between them. In any
+  /// other song they are as written.
+  ///
+  /// The new section has the span of [recall], and its lines keep their spans
+  /// in the chorus. Returns `null` when [recall] is no chorus recall of this
+  /// song, or when no chorus stands before it.
+  ///
+  /// Spec: <https://www.chordpro.org/chordpro/directives-env_chorus/>
+  Section? recalledChorus(Section recall) {
+    final chorus = _chorusBefore(recall, sections);
+    if (chorus == null) return null;
+    return Section(
+      kind: chorus.kind,
+      label: recall.label ?? chorus.label,
+      lines: _recalls[recall.span]?.lines ?? chorus.lines,
+      span: recall.span,
+      attributes: chorus.attributes,
+    );
+  }
+
+  Song _move(_Move move) {
+    final moveChord = _chordMover(move);
+    final movedSections = List<Section>.unmodifiable(
+      sections.map((section) => _transposeSection(section, moveChord)),
+    );
+    final keys = List<String>.unmodifiable(_movedKeys(move));
+    return Song._moved(
+      this,
+      metadata: move.isResolving
+          ? metadata.resolvedWith(keys: keys, decapo: move.decapo)
+          : metadata.copyWith(keys: keys),
+      sections: movedSections,
+      chordDefinitions: List.unmodifiable(
+        chordDefinitions.map((chord) => _transposeDefinition(chord, moveChord)),
+      ),
+      pitchChanges: List.unmodifiable(pitchChanges.map(move.pitch)),
+      recalls: Map.unmodifiable(_movedRecalls(move, movedSections)),
+    );
+  }
+
+  /// Moves each chord by the pitch where it stands.
+  ///
+  /// The chords of a [recall] are at [recalledShift] from the chorus already.
+  /// They move by the pitch at the recall instead of that at [chorusEnd].
+  _MoveChord _chordMover(
+    _Move move, {
+    SongPitch? recall,
+    SongPitch? chorusEnd,
+    int recalledShift = 0,
   }) {
     final firstKey = pitchChanges
             .map((change) => change.key)
             .firstWhere((key) => key != null, orElse: () => null) ??
         metadata.key;
-    Chord move(Chord chord, SourceSpan span) => chord.transpose(
-          semitones,
-          accidentals: accidentals,
-          forceCommonKeys: forceCommonKeys,
-          key: pitchAt(span).key ?? firstKey,
-        );
-    String moveKey(String key) => transposeKeyName(
-          key,
-          semitones,
-          accidentals: accidentals,
-          forceCommonKeys: forceCommonKeys,
-        );
+    final shift = recall == null || chorusEnd == null
+        ? 0
+        : move.semitonesAt(recall) - move.semitonesAt(chorusEnd);
+    return (chord, span) {
+      final here = pitchAt(span);
+      final key = here.key ?? firstKey;
+      return move.chord(
+        chord,
+        move.semitonesAt(here) + shift,
+        key: key == null ? null : transposeKeyName(key, recalledShift),
+        qualifier: (recall ?? here).transposeQualifier,
+      );
+    };
+  }
 
-    return Song(
-      metadata: metadata.copyWith(
-        keys: List.unmodifiable(metadata.keys.map(moveKey)),
-      ),
-      directives: directives,
-      sections: List.unmodifiable(
-        sections.map((section) => _transposeSection(section, move)),
-      ),
-      chordDefinitions: List.unmodifiable(
-        chordDefinitions.map((chord) => _transposeDefinition(chord, move)),
-      ),
-      formatting: formatting,
-      tocSuppressed: tocSuppressed,
-      titlesAlignment: titlesAlignment,
-      diagrams: diagrams,
-      pitchChanges: List.unmodifiable(
-        pitchChanges.map((change) => _transposePitch(change, moveKey)),
-      ),
-    );
+  /// The lines of the recalled choruses after [move], where they differ from
+  /// those of the chorus in [movedSections].
+  ///
+  /// A recall repeats its chorus with any `{transpose}` inside, moved by what
+  /// has changed since the end of the chorus (Song.pm:1937).
+  Map<SourceSpan, _RecalledLines> _movedRecalls(
+    _Move move,
+    List<Section> movedSections,
+  ) {
+    final recalls = <SourceSpan, _RecalledLines>{};
+    for (final recall in sections.where((section) => section.isChorusRecall)) {
+      final chorus = _chorusBefore(recall, sections);
+      if (chorus == null || chorus.lines.isEmpty) continue;
+      final before = _recalls[recall.span] ?? _RecalledLines(chorus.lines);
+      final here = pitchAt(recall.span);
+      final chorusEnd = pitchAt(_endOf(chorus));
+      final moveChord = _chordMover(
+        move,
+        recall: here,
+        chorusEnd: chorusEnd,
+        recalledShift: before.shift,
+      );
+      final lines = List<Line>.unmodifiable(
+        before.lines.map((line) => _transposeLine(line, moveChord)),
+      );
+      if (listEquals(lines, _chorusBefore(recall, movedSections)!.lines)) {
+        continue;
+      }
+      recalls[recall.span] = _RecalledLines(
+        lines,
+        shift:
+            before.shift + move.semitonesAt(here) - move.semitonesAt(chorusEnd),
+      );
+    }
+    return recalls;
+  }
+
+  /// Where [chorus] ends: at its `{end_of_chorus}`, or at its last line when
+  /// another section or the end of the song closes it.
+  SourceSpan _endOf(Section chorus) {
+    final last = chorus.lines.last.span;
+    final next = sections
+        .map((section) => section.span)
+        .where((span) => _isAfter(span, last))
+        .firstOrNull;
+    return directives
+            .where((directive) => _endOfChorus.contains(directive.name))
+            .map((directive) => directive.span)
+            .where((span) => _isAfter(span, last))
+            .where((span) => next == null || _isAfter(next, span))
+            .firstOrNull ??
+        last;
+  }
+
+  /// The [Metadata.keys] after [move].
+  Iterable<String> _movedKeys(_Move move) {
+    final spans = {
+      for (final directive in directives)
+        if (_setsKey(directive)) directive.span,
+    };
+    final changes = pitchChanges
+        .where((change) => spans.contains(change.span))
+        .toList(growable: false);
+    if (!move.isResolving || changes.isEmpty) {
+      return metadata.keys.map((key) => move.key(key, move.semitones));
+    }
+    return [
+      for (final (index, change) in changes.indexed)
+        move
+            .pitch(
+              _pitchOfFirstChord(
+                after: change.span!,
+                before: changes.elementAtOrNull(index + 1)?.span,
+              ),
+            )
+            .key!,
+    ];
+  }
+
+  /// Where the chords of [section] stand. Those of a recalled chorus stand at
+  /// the recall.
+  Iterable<SourceSpan> _chordSpans(Section section) {
+    if (section.isChorusRecall) {
+      return [if (_chorusBefore(section, sections) != null) section.span];
+    }
+    return section.lines
+        .where(
+          (line) =>
+              section.kind == SectionKind.grid ||
+              line.tokens
+                  .whereType<ChordToken>()
+                  .any((token) => token.chords.isNotEmpty),
+        )
+        .map((line) => line.span);
+  }
+
+  /// The pitch at the first chord between a `{key}` and the next one, or the
+  /// last pitch there when no chord is.
+  SongPitch _pitchOfFirstChord({
+    required SourceSpan after,
+    required SourceSpan? before,
+  }) {
+    bool isBetween(SourceSpan span) =>
+        !_isAfter(after, span) && (before == null || _isAfter(before, span));
+
+    final chords = activeSections.expand(_chordSpans).where(isBetween);
+    return chords.isNotEmpty
+        ? pitchAt(chords.first)
+        : pitchChanges.lastWhere((change) => isBetween(change.span!));
   }
 
   @override
@@ -190,7 +405,8 @@ class Song {
           other.tocSuppressed == tocSuppressed &&
           other.titlesAlignment == titlesAlignment &&
           other.diagrams == diagrams &&
-          listEquals(other.pitchChanges, pitchChanges);
+          listEquals(other.pitchChanges, pitchChanges) &&
+          mapEquals(other._recalls, _recalls);
 
   @override
   int get hashCode => Object.hash(
@@ -203,6 +419,7 @@ class Song {
         titlesAlignment,
         diagrams,
         Object.hashAll(pitchChanges),
+        mapHash(_recalls),
       );
 }
 
@@ -212,18 +429,112 @@ bool _isAfter(SourceSpan? change, SourceSpan span) =>
     (change.line > span.line ||
         change.line == span.line && change.column > span.column);
 
-SongPitch _transposePitch(
-  SongPitch pitch,
-  String Function(String key) moveKey,
-) {
-  final key = pitch.key;
-  return SongPitch(
-    span: pitch.span,
-    key: key == null ? null : moveKey(key),
-    capo: pitch.capo,
-    transposition: pitch.transposition,
-    transposeQualifier: pitch.transposeQualifier,
-  );
+/// Whether [directive] is a `{key}`, which may be written `{meta: key C}`.
+bool _setsKey(Directive directive) =>
+    directive.name == 'key' ||
+    directive.name == 'meta' && _metaKey.hasMatch(directive.value ?? '');
+
+const _endOfChorus = {'end_of_chorus', 'eoc'};
+
+final RegExp _metaKey = RegExp(r'^key\s', caseSensitive: false);
+
+/// The last chorus before [recall] in [sections].
+Section? _chorusBefore(Section recall, List<Section> sections) {
+  if (!recall.isChorusRecall) return null;
+  Section? chorus;
+  for (final section in sections) {
+    if (section.isChorusRecall) {
+      if (section.span == recall.span) return chorus;
+    } else if (section.kind == SectionKind.chorus &&
+        !section.isSelectorSuppressed) {
+      chorus = section;
+    }
+  }
+  return null;
+}
+
+/// The lines of a recalled chorus, [shift] semitones from those of the chorus.
+class _RecalledLines {
+  const _RecalledLines(this.lines, {this.shift = 0});
+
+  final List<Line> lines;
+  final int shift;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is _RecalledLines &&
+          listEquals(other.lines, lines) &&
+          other.shift == shift;
+
+  @override
+  int get hashCode => Object.hash(Object.hashAll(lines), shift);
+}
+
+/// What [Song.transposed] and [Song.resolved] were asked for.
+class _Move {
+  const _Move(
+    this.semitones, {
+    required this.accidentals,
+    required this.forceCommonKeys,
+    this.isResolving = false,
+    this.decapo = false,
+  });
+
+  final int semitones;
+  final AccidentalPreference? accidentals;
+  final bool forceCommonKeys;
+
+  /// Whether to apply the `{transpose}` of the song.
+  final bool isResolving;
+
+  /// Whether to apply the `{capo}` of the song.
+  final bool decapo;
+
+  /// How far the chords at [pitch] move.
+  int semitonesAt(SongPitch pitch) =>
+      semitones +
+      (isResolving ? pitch.transposition : 0) +
+      (decapo ? pitch.capo : 0);
+
+  Chord chord(
+    Chord chord,
+    int semitones, {
+    required String? key,
+    required TransposeQualifier qualifier,
+  }) =>
+      chord.transpose(
+        semitones,
+        key: key,
+        accidentals: accidentals ?? (isResolving ? _written(qualifier) : null),
+        forceCommonKeys: forceCommonKeys,
+      );
+
+  String key(String key, int semitones) => transposeKeyName(
+        key,
+        semitones,
+        accidentals: accidentals,
+        forceCommonKeys: forceCommonKeys,
+      );
+
+  SongPitch pitch(SongPitch pitch) {
+    final key = pitch.key;
+    return SongPitch(
+      span: pitch.span,
+      key: key == null ? null : this.key(key, semitonesAt(pitch)),
+      capo: decapo ? 0 : pitch.capo,
+      transposition: isResolving ? 0 : pitch.transposition,
+      transposeQualifier:
+          isResolving ? TransposeQualifier.none : pitch.transposeQualifier,
+    );
+  }
+
+  static AccidentalPreference? _written(TransposeQualifier qualifier) =>
+      switch (qualifier) {
+        TransposeQualifier.sharps => AccidentalPreference.sharps,
+        TransposeQualifier.flats => AccidentalPreference.flats,
+        TransposeQualifier.followKey || TransposeQualifier.none => null,
+      };
 }
 
 /// Gives the new chord for one that stands at a span.

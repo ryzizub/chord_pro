@@ -33,12 +33,17 @@ class Metadata {
     this.other = const {},
   });
 
-  // Copies [source] with [keys] replaced. A generative
+  // Copies [source] with what a transposition changes replaced. A generative
   // constructor must initialize every final field or the library fails
   // to compile, so a new field cannot be silently dropped from copies.
   // Reached from outside this library through [MetadataCopy].
-  Metadata._copy(Metadata source, {required this.keys})
-      : titles = source.titles,
+  Metadata._copy(
+    Metadata source, {
+    required this.keys,
+    required this.capo,
+    required this.transpose,
+    required this.transposeQualifier,
+  })  : titles = source.titles,
         sortTitles = source.sortTitles,
         subtitles = source.subtitles,
         artists = source.artists,
@@ -52,9 +57,6 @@ class Metadata {
         times = source.times,
         tempos = source.tempos,
         duration = source.duration,
-        capo = source.capo,
-        transpose = source.transpose,
-        transposeQualifier = source.transposeQualifier,
         columns = source.columns,
         tags = source.tags,
         other = source.other;
@@ -239,8 +241,24 @@ class Metadata {
 /// the public barrel.
 extension MetadataCopy on Metadata {
   /// Returns a copy of this [Metadata] with [keys] replaced.
-  Metadata copyWith({required List<String> keys}) =>
-      Metadata._copy(this, keys: keys);
+  Metadata copyWith({required List<String> keys}) => Metadata._copy(
+        this,
+        keys: keys,
+        capo: capo,
+        transpose: transpose,
+        transposeQualifier: transposeQualifier,
+      );
+
+  /// Returns a copy of this [Metadata] with [keys] replaced and without the
+  /// transposition. With [decapo] the capo is left out too.
+  Metadata resolvedWith({required List<String> keys, required bool decapo}) =>
+      Metadata._copy(
+        this,
+        keys: keys,
+        capo: decapo ? null : capo,
+        transpose: null,
+        transposeQualifier: TransposeQualifier.none,
+      );
 }
 
 /// Known metadata directive names plus their short-form aliases.
