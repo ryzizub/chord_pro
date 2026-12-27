@@ -59,7 +59,7 @@ ParseResult assemble(
     brackets: _AltBrackets.from(altBrackets),
   );
   lines.forEach(assembler.addLine);
-  assembler.finishSong();
+  assembler.finish();
   return ParseResult(
     songs: assembler.songs,
     diagnostics: assembler.diagnostics,
@@ -105,25 +105,22 @@ class _Assembler {
   // Nesting depth inside the suppressed section: a same-kind start
   // directive inside it must not be closed by the first inner end.
   int skipDepth = 0;
-  // Set by a preceding `{ns toc=no}` (or false/0) — applied to the
-  // *next* song that opens. Reset after consumption.
+  // Set by the `{ns toc=no}` (or false/0) that starts the current song.
   bool pendingTocSuppressed = false;
   // Set by a `{titles}` directive in the current song.
   TitlesAlignment? titlesAlignment;
   // Set by `{diagrams}` (or `{g}` alias) in the current song.
   DiagramsSetting? diagrams;
-  // A `{chorus}` recall auto-closes the section it appeared inside so the
-  // recall keeps its place in `sections`. That section's own end
-  // directive then has nothing left to close, and reporting it as a stray
-  // end would blame the author for the parser's recovery — so it is
-  // consumed silently instead.
-  _StartKind? recallAutoClosed;
 
   void addLine(RawLine line) {
     if (line.isFileComment) return;
 
     final directive = parseDirectiveLine(line);
 
+    if (directive != null && _isBoundaryLine(line, directive)) {
+      _addSongBoundary(directive);
+      return;
+    }
     if (_addSuppressedLine(line, directive)) return;
     if (_addOpenVerbatimLine(line, directive)) return;
 
@@ -145,6 +142,47 @@ class _Assembler {
       );
     }
     open!.addLine(line);
+  }
+
+  /// Ends the file. A `{new_song}` with nothing after it starts no song, so
+  /// there is a last song only when something belongs to it. An empty file
+  /// still has one, empty song.
+  void finish() {
+    if (songs.isEmpty || _hasSong) finishSong();
+  }
+
+  /// Whether anything but a song boundary belongs to the current song.
+  bool get _hasSong =>
+      open != null ||
+      sections.isNotEmpty ||
+      directives.any((d) => !_isSongBoundary(d.name));
+
+  /// Whether [line], which holds [directive], is a song boundary.
+  ///
+  /// The boundary is tested before the open environment (Song.pm:477), so a
+  /// tab or a grid that misses its end directive does not swallow the songs
+  /// after it.
+  bool _isBoundaryLine(RawLine line, Directive directive) {
+    if (!_isSongBoundary(directive.name)) return false;
+    final kind = skipUntilEnd?.kind ?? open?.kind;
+    return !_isTextKind(kind) || !_spaceBeforeName.hasMatch(line.text);
+  }
+
+  /// Starts a new song at the boundary [directive]. "The current song, if
+  /// any, is complete": with no song before it, the boundary belongs to the
+  /// song it starts.
+  /// Spec: https://www.chordpro.org/chordpro/directives-new_song/
+  ///
+  /// A boundary whose selector does not apply is ignored, because "all
+  /// directives can be conditionally selected".
+  /// Spec: https://www.chordpro.org/chordpro/chordpro-directives/
+  void _addSongBoundary(Directive directive) {
+    directives.add(directive);
+    if (!_selectorApplies(directive, activeSelectors)) return;
+    if (_hasSong) finishSong();
+    // The optional `toc=` attribute (ChordPro 6.040) is for the new song.
+    final toc = parseKv(directive.value ?? '')['toc'];
+    if (toc != null) pendingTocSuppressed = _isFalsy(toc);
   }
 
   /// Flushes all per-song state into a [Song]. New per-song state must be
@@ -182,7 +220,7 @@ class _Assembler {
           directives,
           includeSelected: activeSelectors,
         ),
-        tocSuppressed: songs.isNotEmpty && pendingTocSuppressed,
+        tocSuppressed: pendingTocSuppressed,
         titlesAlignment: titlesAlignment,
         diagrams: diagrams,
       ),
@@ -190,7 +228,6 @@ class _Assembler {
     pendingTocSuppressed = false;
     titlesAlignment = null;
     diagrams = null;
-    recallAutoClosed = null;
     directives = <Directive>[];
     sections = <Section>[];
     chordDefs = <ChordDefinition>[];
@@ -259,8 +296,7 @@ class _Assembler {
   }
 
   /// Handles [line] when it falls inside a selector-suppressed section.
-  /// Returns `false` when there is no such section, or when [line] is a
-  /// song boundary that ends it.
+  /// Returns `false` when there is no such section.
   bool _addSuppressedLine(RawLine line, Directive? directive) {
     // Inside a selector-skipped section: consume until the matching end
     // directive arrives. Every directive is still appended to the
@@ -273,12 +309,6 @@ class _Assembler {
       _addSuppressedVerbatimLine(line, directive, pending);
       return true;
     }
-    // A song boundary is structural and is never conditional, so it ends
-    // the suppression rather than being swallowed by it. Falling through
-    // (instead of consuming the line) hands the directive to the
-    // `{new_song}` branch of [_addDirective], and `finishSong()` reports
-    // the unterminated section.
-    if (directive != null && _isSongBoundary(directive.name)) return false;
     if (directive != null) {
       _addSuppressedDirective(directive, pending);
       return true;
@@ -299,9 +329,9 @@ class _Assembler {
     // A suppressed verbatim environment obeys the same rule as an open
     // one (see [_addOpenVerbatimLine]): only the matching end directive
     // is a directive, so nothing in the body reaches the directive
-    // stream — not even a song boundary. Nesting cannot occur, since an
-    // inner `{start_of_X}` is body text too. The body itself is still
-    // kept on the suppressed section (issue #36), just as verbatim lines.
+    // stream. Nesting cannot occur, since an inner `{start_of_X}` is body
+    // text too. The body itself is still kept on the suppressed section
+    // (issue #36), just as verbatim lines.
     if (directive != null && _endsVerbatim(line, directive, pending)) {
       directives.add(directive);
       _endSuppressed(directive.span);
@@ -345,16 +375,6 @@ class _Assembler {
     // Every directive lands in the stream before any branch decides what
     // else to do with it: `Song.directives` is lossless (ADR 0004).
     directives.add(directive);
-
-    // Song boundary always applies regardless of selectors — splitting
-    // songs is structural, not conditional. The optional `toc=` attr
-    // (ChordPro 6.040) is captured for the *next* song.
-    if (_isSongBoundary(directive.name)) {
-      finishSong();
-      final attrs = parseKv(directive.value ?? '');
-      pendingTocSuppressed = _isFalsy(attrs['toc']);
-      return;
-    }
 
     if (_applySongSetting(directive)) return;
 
@@ -445,8 +465,10 @@ class _Assembler {
 
     final commentStyle = _commentStyleOf(name);
     if (commentStyle != null) {
+      // A comment without text prints nothing (Song.pm:2007).
+      if ((directive.value ?? '').isEmpty) return;
       _looseSection(directive.span).addCommentLine(
-        text: directive.value ?? '',
+        text: directive.value!,
         style: commentStyle,
         span: directive.span,
       );
@@ -503,21 +525,19 @@ class _Assembler {
   }
 
   void _addChorusRecall(Directive directive) {
-    // A recall is a section of its own, so an open section has to be
-    // closed first — otherwise the recall would be appended to
-    // `sections` ahead of the section it appeared inside.
+    // Inside another section a recall is ignored, and the section goes on
+    // (Song.pm:1912).
     if (open != null && open!.kind != SectionKind.loose) {
       diagnostics.add(
         Diagnostic(
           severity: DiagnosticSeverity.warning,
           code: DiagnosticCode.chorusRecallInsideSection,
           message: '{chorus} recall inside an open ${open!.kind.name} '
-              'section; auto-closing before the recall.',
+              'section; ignored.',
           span: directive.span,
         ),
       );
-      recallAutoClosed = _StartKind(open!.kind, open!.customKind);
-      _finishOpen();
+      return;
     }
     _closeLoose();
     final attrs = parseKv(directive.value ?? '', defaultKey: 'label');
@@ -564,7 +584,6 @@ class _Assembler {
     final defaultKey = startKind.kind == SectionKind.grid ? 'shape' : 'label';
     final attrs = parseKv(directive.value ?? '', defaultKey: defaultKey);
     final label = attrs.remove('label');
-    recallAutoClosed = null;
     return _OpenSection(
       kind: startKind.kind,
       customKind: startKind.customKind,
@@ -625,11 +644,6 @@ class _Assembler {
   }
 
   void _endSection(Directive directive, _StartKind endKind) {
-    final autoClosed = recallAutoClosed;
-    if (autoClosed != null && _sameSection(endKind, autoClosed)) {
-      recallAutoClosed = null;
-      return;
-    }
     if (open == null || open!.kind == SectionKind.loose) {
       diagnostics.add(
         Diagnostic(
@@ -666,7 +680,7 @@ class _Assembler {
 bool _endsVerbatim(RawLine line, Directive? directive, _StartKind kind) {
   if (directive == null) return false;
   if (!_sameSection(_endKindOf(directive.name), kind)) return false;
-  return kind.kind == SectionKind.grid || !_spaceBeforeName.hasMatch(line.text);
+  return !_isTextKind(kind.kind) || !_spaceBeforeName.hasMatch(line.text);
 }
 
 final RegExp _spaceBeforeName = RegExp(r'^\s*\{[:\s]');
@@ -691,6 +705,12 @@ bool _isVerbatimKind(SectionKind kind) =>
     kind == SectionKind.svg ||
     kind == SectionKind.textblock ||
     kind == SectionKind.grille;
+
+/// Whether a section of [kind] is a text environment: verbatim, and not a
+/// grid. Such a body recognises a directive only when nothing stands before
+/// its name.
+bool _isTextKind(SectionKind? kind) =>
+    kind != null && kind != SectionKind.grid && _isVerbatimKind(kind);
 
 /// Whether [candidate] names the same section as [target], taking the
 /// custom-environment name into account.

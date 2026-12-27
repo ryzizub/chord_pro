@@ -27,6 +27,23 @@ suppressed
       );
     });
 
+    test('a song boundary ends the suppression of a verbatim section', () {
+      final result = ChordPro.parse(
+        '{sot-ukulele}\nx\n{ns}\n{title: Next}\n[C]a',
+      );
+
+      expect(result.songs, hasLength(2));
+      expect(
+        result.songs.first.sections.single.isSelectorSuppressed,
+        isTrue,
+      );
+      expect(result.songs.last.metadata.titles, ['Next']);
+      expect(
+        result.diagnostics.map((d) => d.code),
+        [DiagnosticCode.unterminatedSuppressedSection],
+      );
+    });
+
     test('a nested section of the same kind does not end the suppression', () {
       final result = ChordPro.parse('''
 {start_of_chorus-guitar}

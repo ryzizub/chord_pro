@@ -31,8 +31,8 @@ enum DiagnosticCode {
   /// An `{end_of_X}` closed a section of a different kind.
   mismatchedEnd,
 
-  /// A `{chorus}` recall appeared inside an open section; the open
-  /// section was closed automatically so source order is preserved.
+  /// A `{chorus}` recall appeared inside an open section and was ignored;
+  /// the section goes on.
   chorusRecallInsideSection,
 
   /// `settings.strict` is on and the song declares no `{key}`.

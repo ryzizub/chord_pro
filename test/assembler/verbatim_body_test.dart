@@ -150,14 +150,33 @@ void main() {
       );
     });
 
-    test('`{new_song}` inside a verbatim body does not split the song', () {
-      const source = '{start_of_tab}\n{new_song}\n{end_of_tab}\n';
-      final result = ChordPro.parse(source);
+    test('`{new_song}` ends every verbatim environment and the song', () {
+      for (final name in ['tab', 'grid', 'abc', 'ly', 'svg', 'textblock']) {
+        final result = ChordPro.parse(
+          '{start_of_$name}\nx\n{new_song}\n{title: Next}\n',
+        );
 
+        expect(result.songs, hasLength(2), reason: name);
+        expect(
+          result.songs.first.sections.single.lines.map((l) => l.verbatim),
+          ['x'],
+          reason: name,
+        );
+        expect(result.songs.last.metadata.titles, ['Next'], reason: name);
+        expect(
+          result.diagnostics.map((d) => d.code),
+          [DiagnosticCode.unterminatedSection],
+          reason: name,
+        );
+      }
+    });
+
+    test('`{ ns }` with a space before the name is body text', () {
+      final result = ChordPro.parse('{sot}\n{ ns }\n{eot}');
       expect(result.songs, hasLength(1));
       expect(
         result.songs.single.sections.single.lines.single.verbatim,
-        '{new_song}',
+        '{ ns }',
       );
     });
 
