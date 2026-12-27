@@ -19,7 +19,8 @@ paths:
   boundary (ADR 0010) are directives; every other line, brace-leading or
   not, is body text.
 - Selector-suppressed content is flagged (`Section.isSelectorSuppressed`),
-  never dropped. Typed reductions filter selectors themselves.
+  never dropped. The assembler decides at the directive whether a selector
+  applies (ADR 0011); typed views reduce `visibleDirectives`.
 - `finishSong()` flushes all per-song state. New per-song state must be reset
   there, or it leaks into the next `{new_song}`.
 - Each branch carries a comment citing the spec page

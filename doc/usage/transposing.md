@@ -20,6 +20,8 @@ Activate conditional directives like `{title-guitar: …}` / `{title-guitar!: �
 final guitar = ChordPro.parseSong(source, selectors: {'guitar'});
 ```
 
-The selector set gates metadata, formatting, sections, comments, images, layout breaks, chord recalls, and `{define}` / `{chord}` definitions. Matching is case-insensitive.
+A selector that names a metadata item, such as `{comment-artist: …}`, is active without it once the song has declared that item.
+
+Selectors gate metadata, formatting, sections, comments, images, layout breaks, chord recalls, and `{define}` / `{chord}` definitions. Matching is case-insensitive.
 
 See also: [supported selector forms](../features/selectors.md).

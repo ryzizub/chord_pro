@@ -15,6 +15,7 @@ record, and the old one's status points at it; records are never deleted.
 | [0008](0008-config-options-as-parameters.md) | Reference-implementation config options are threaded parameters | Accepted |
 | [0009](0009-assembler-as-dispatch-methods.md) | Assembler as a private stateful class with one method per dispatch branch | Accepted |
 | [0010](0010-song-boundary-ends-any-environment.md) | A song boundary ends any open environment | Accepted |
+| [0011](0011-selectors-applied-at-the-directive.md) | Selectors are applied where the directive stands | Accepted |
 
 Template:
 

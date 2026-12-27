@@ -22,6 +22,8 @@ The parser is more lenient than the published spec in a few places. Each extensi
 | `{define: [C] frets …}`        | —                    | "In this case not other attributes may be specified", so it is reported and left out; the reference implementation warns and keeps the name without the attributes. |
 | `{chord: A diagram off}`        | —                    | A line with `ChordDefinition.diagram` set to `off`, because `{chord}` takes every argument of `{define}`; the reference implementation rejects it. |
 | `{chord: A}` `{key: C}` `{chord: B}` | —               | One line of diagrams; the reference implementation starts a second one after a metadata directive. |
+| `{meta: mood happy}`            | —                    | An item of any name is kept in `Metadata.other`, and `{comment-mood: …}` sees it. The reference implementation does so only with `metadata.strict` off. |
+| `{capo: 2}` `{capo: 0}`          | —                    | The capo is `0`, for `Metadata.capo` and for a `-capo` selector; the reference implementation ignores `{capo: 0}` and keeps `2`. |
 | `{key: C; D}`                   | —                    | Both keys, as for every other item (`metadata.autosplit`); the reference implementation takes only the first of them. |
 | `{textsize: 14pt}`, `{textsize: big}` | `{textsize: 14}` | The value of a size stays as written; the reference implementation warns and ignores it. |
 | `{textfont: a}` `{textsize: 9}` `{textfont}` | — | The size stays. The page says that `{textfont}` "will also reset the size"; as in the reference implementation, it does so for a size that a font directive set. |

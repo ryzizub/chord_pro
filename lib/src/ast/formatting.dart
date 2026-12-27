@@ -114,18 +114,13 @@ const Map<String, String> _formattingAliases = {
 /// ignored without diagnostic since the same directive may carry
 /// meaning for another consumer.
 ///
-/// Directives carrying a selector contribute when the selector polarity
-/// matches [includeSelected] — bare directives always apply, positive
-/// `-sel` only when `sel` is in the set, and negative `-!sel` (or legacy
-/// `+sel`) only when it is not.
-FormattingSettings reduceFormatting(
-  Iterable<Directive> directives, {
-  Set<String> includeSelected = const {},
-}) {
+/// A selector on a directive is not looked at; the assembler passes only the
+/// directives whose selector applies (ADR 0011).
+FormattingSettings reduceFormatting(Iterable<Directive> directives) {
   final values = <String, _FormattingValues>{};
   for (final d in directives) {
     final match = matchFormattingDirective(d.name);
-    if (match == null || !_applies(d, includeSelected)) continue;
+    if (match == null) continue;
     for (final target in _affectedTargets(match.target)) {
       values
           .putIfAbsent(target, _FormattingValues.new)
@@ -138,13 +133,6 @@ FormattingSettings reduceFormatting(
         if (!value.current.isEmpty) key: value.current,
     }),
   );
-}
-
-bool _applies(Directive directive, Set<String> selectors) {
-  if (directive.selector == null) return true;
-  final active = selectors.contains(directive.selector);
-  // A selector always comes with a positive or negative polarity.
-  return directive.polarity == Polarity.negative ? !active : active;
 }
 
 /// "The chorus properties depend on the text settings"
