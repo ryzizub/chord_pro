@@ -38,12 +38,38 @@ void main() {
       }
     });
 
-    test('a backslash gives the next character', () {
-      const source = r'{define: A format "a \"b\" \%{root}"}';
-      expect(
-        ChordPro.parseSong(source).chordDefinitions.single.format,
-        'a "b" %{root}',
-      );
+    test('quotes and backslashes in a value', () {
+      // The expected values are those of the reference implementation.
+      const formats = {
+        r'"a \"b\" \%{root}"': 'a "b" %{root}',
+        r"'it\'s'": r"it\'s",
+        r"'a \\ b'": r'a \\ b',
+        r'"a \\ b"': r'a \ b',
+        r'a\ b': 'a b',
+        '''a"b c"d'e f' ''': 'ab cde f',
+        '"a:b"': 'a:b',
+        '""': '',
+        '"a': '"a',
+      };
+      formats.forEach((written, format) {
+        final song = ChordPro.parseSong('{define: A format $written}');
+        expect(
+          song.chordDefinitions.single.format,
+          format,
+          reason: written,
+        );
+      });
+    });
+
+    test('quotes and backslashes in the name', () {
+      String nameOf(String name) => ChordPro.parseSong('{define: $name copy A}')
+          .chordDefinitions
+          .single
+          .name;
+
+      expect(nameOf("D'"), "D'");
+      expect(nameOf('"D 2"'), 'D 2');
+      expect(nameOf(r'H\:x'), 'H:x');
     });
 
     test('an invalid definition is reported and left out', () {

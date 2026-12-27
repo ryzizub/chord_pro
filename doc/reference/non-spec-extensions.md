@@ -20,6 +20,8 @@ The parser is more lenient than the published spec in a few places. Each extensi
 | `base-fret 0` in a `{define}`  | `base-fret 1`        | Read as `1`, as in the reference implementation.       |
 | `BASE-FRET`, `Frets` in a `{define}` | `base-fret`, `frets` | The attribute names match in any case; the reference implementation knows only lower case. |
 | `{define: [C] frets …}`        | —                    | "In this case not other attributes may be specified", so it is reported and left out; the reference implementation warns and keeps the name without the attributes. |
+| `{chord: A diagram off}`        | —                    | A line with `ChordDefinition.diagram` set to `off`, because `{chord}` takes every argument of `{define}`; the reference implementation rejects it. |
+| `{chord: A}` `{key: C}` `{chord: B}` | —               | One line of diagrams; the reference implementation starts a second one after a metadata directive. |
 | `{key: C; D}`                   | —                    | Both keys, as for every other item (`metadata.autosplit`); the reference implementation takes only the first of them. |
 | Two songs of which the first has only metadata, `{title: A}` `{ns}` `{title: B}` | — | They are two songs, because "the current song, if any, is complete"; the reference implementation joins them. |
 | `{new_song}` in a section hidden by its selector | —  | Starts the next song; the reference implementation skips it and joins the two songs. |
