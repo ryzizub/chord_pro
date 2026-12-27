@@ -26,6 +26,15 @@ void main() {
       expect(ChordPro.parseSong(src).tocSuppressed, isFalse);
     });
 
+    test('a bare toc is on, and with `no` before it off', () {
+      bool suppressed(String attribute) =>
+          ChordPro.parseSong('{ns $attribute}\n{title: A}').tocSuppressed;
+      expect(suppressed('toc'), isFalse);
+      for (final attribute in ['notoc', 'no-toc', 'no_toc']) {
+        expect(suppressed(attribute), isTrue, reason: attribute);
+      }
+    });
+
     test('{ns toc=no} at the start of the file applies to the first song', () {
       final songs = ChordPro.parse('{ns toc=no}\n{title: A}\n[C]Hi').songs;
       expect(songs.single.tocSuppressed, isTrue);

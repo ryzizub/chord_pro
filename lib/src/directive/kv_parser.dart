@@ -6,6 +6,9 @@
 /// gives that character (`Utils.pm:145`). Unquoted values terminate at the
 /// next whitespace.
 ///
+/// A word without `=` is a switch: `border` is `border=1`, and `noborder`,
+/// `no-border` and `no_border` are `border=0` (`Utils.pm:158`).
+///
 /// When [defaultKey] is non-null, an [input] that does not start with
 /// `key=value` is, as a whole, the value of [defaultKey]
 /// (`Utils.pm:119`). `{start_of_verse: Verse 1 of x=2}` has the label
@@ -50,13 +53,14 @@ Map<String, String> parseKv(
       out[key] = parsed.value;
       i = parsed.end;
     } else {
-      // Bare attribute (no `=`): empty value.
-      out[key] = '';
+      final negated = _negatedWord.firstMatch(key)?.group(1);
+      out[negated ?? key] = negated == null ? '1' : '0';
     }
   }
   return out;
 }
 
+final RegExp _negatedWord = RegExp(r'^no[-_]?(.+)$');
 final RegExp _startsWithKey = RegExp(r'^\w+=');
 final RegExp _startsWithPair = RegExp(r'''^\w+=(?:['"]|[-+]?\d|\w)''');
 
