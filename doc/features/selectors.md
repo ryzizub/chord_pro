@@ -1,7 +1,7 @@
 # Conditional selectors
 
 - Positive form `{title-guitar: …}` and spec-form negation `{title-guitar!: …}`.
-- Active when the caller passes it in `selectors` (the instrument, the user), or when a metadata item of that name was declared before the directive and its value is not empty, `0`, `false` or `null`: `{comment-artist: …}` after `{artist: X}`.
+- Active when the caller passes it in `selectors` (the instrument, the user), or when a metadata item of that name was declared before the directive: `{comment-artist: …}` after `{artist: X}`. An empty value, `0`, `false`, `null`, `no`, `none` and `off` do not count.
 - Gates metadata, formatting, sections, comments, images, layout breaks, chord recalls, and `{define}` / `{chord}` definitions.
 - Applies to everything in a section: a `{key}` or a `{chordfont}` in a hidden section does not count in `Song.metadata` and `Song.formatting`.
 

@@ -91,10 +91,11 @@
   own value, write `{choruscolour: …}` after `{textcolour: …}`.
   Spec: <https://www.chordpro.org/chordpro/directives-props_chorus_legacy/>
 * A selector is also active when it names a metadata item that was declared
-  before the directive with a value that is not empty, `0`, `false` or
-  `null`. `{comment-artist: …}` after `{artist: X}` was hidden and is now a
-  line, and `{start_of_verse-artist}` is no longer suppressed. If you use
-  such a name for an instrument or a user, rename the selector.
+  before the directive. An empty value, `0`, `false`, `null`, `no`, `none`
+  and `off` do not count. `{comment-artist: …}` after `{artist: X}` was
+  hidden and is now a line, and `{start_of_verse-artist}` is no longer
+  suppressed. If you use such a name for an instrument or a user, rename the
+  selector.
   Spec: <https://www.chordpro.org/chordpro/chordpro-directives/>
 * A line in a `{start_of_grid}` that starts with `{` and ends with `}` is a
   directive and no longer text. `{comment: twice}` is a comment line,
