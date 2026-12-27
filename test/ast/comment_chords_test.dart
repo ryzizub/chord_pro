@@ -53,6 +53,15 @@ void main() {
       );
     });
 
+    test('has the columns of a value after a colon before the name', () {
+      // The format ignores spaces and colons there (Song.pm:1519).
+      for (final (source, column) in [('{:c: [C]}', 6), ('{ : c: [C]}', 8)]) {
+        final line = _comment(source);
+        expect(line.comment, equals('[C]'));
+        expect(line.tokens.single.span.column, equals(column));
+      }
+    });
+
     test('is one text when there is no chord', () {
       final tokens = _comment('{highlight: Slowly}').tokens;
       expect((tokens.single as TextToken).text, equals('Slowly'));

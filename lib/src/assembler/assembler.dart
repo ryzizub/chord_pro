@@ -1149,8 +1149,9 @@ String _applyPreprocessors(String source, List<Preprocessor> preprocessors) {
   return result.toString();
 }
 
-/// The name and the selector of a directive after its `{`.
-final RegExp _directiveHead = RegExp(r'\s*[^:\s}]+');
+/// The name and the selector of a directive after its `{`. Spaces and colons
+/// may stand before them (Song.pm:1519).
+final RegExp _directiveHead = RegExp(r'[:\s]*[^:\s}]+');
 
 /// A bracket that is no chord on purpose: a rest (`n.c.`) or one with a
 /// metadata substitution in it (`%{key}`).
