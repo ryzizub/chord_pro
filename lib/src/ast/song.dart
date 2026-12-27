@@ -3,12 +3,14 @@ import 'package:chord_pro/src/ast/formatting.dart';
 import 'package:chord_pro/src/ast/line.dart';
 import 'package:chord_pro/src/ast/metadata.dart';
 import 'package:chord_pro/src/ast/section.dart';
+import 'package:chord_pro/src/ast/song_pitch.dart';
 import 'package:chord_pro/src/ast/titles_alignment.dart';
 import 'package:chord_pro/src/chord/chord.dart';
 import 'package:chord_pro/src/chord/chord_definition.dart';
 import 'package:chord_pro/src/chord/note_name.dart';
 import 'package:chord_pro/src/directive/directive.dart';
 import 'package:chord_pro/src/inline/inline_token.dart';
+import 'package:chord_pro/src/source/source_span.dart';
 import 'package:chord_pro/src/util/equality.dart';
 
 /// A parsed ChordPro song.
@@ -23,6 +25,7 @@ class Song {
     this.tocSuppressed = false,
     this.titlesAlignment,
     this.diagrams,
+    this.pitchChanges = const [],
   });
 
   /// Structured metadata collected from the song's directives.
@@ -64,6 +67,28 @@ class Song {
   /// `null` when the song has no `{diagrams}` directive — callers
   /// should treat that as "use the renderer's default".
   final DiagramsSetting? diagrams;
+
+  /// The key, capo and transposition after each `{key}`, `{capo}` and
+  /// `{transpose}` that applies, in source order.
+  ///
+  /// Directives with an inactive selector are left out, as are those inside a
+  /// section that is suppressed. Use [pitchAt] to find the one for a line.
+  final List<SongPitch> pitchChanges;
+
+  /// The key, capo and transposition in effect at [span], such as the
+  /// `Line.span` of a line or the `Section.span` of a chorus recall.
+  ///
+  /// The chords of the song are as written: `{transpose}` is not applied to
+  /// them. A line sounds [SongPitch.transposition] semitones higher than its
+  /// chords say, plus the frets of [SongPitch.capo].
+  SongPitch pitchAt(SourceSpan span) {
+    var pitch = const SongPitch();
+    for (final change in pitchChanges) {
+      if (_isAfter(change.span, span)) break;
+      pitch = change;
+    }
+    return pitch;
+  }
 
   /// The subset of [sections] a selector-honouring renderer should
   /// output: every section except those suppressed by an inactive
@@ -152,6 +177,21 @@ class Song {
       tocSuppressed: tocSuppressed,
       titlesAlignment: titlesAlignment,
       diagrams: diagrams,
+      pitchChanges: List.unmodifiable([
+        for (final change in pitchChanges)
+          SongPitch(
+            span: change.span,
+            key: _transposeKey(
+              change.key,
+              semitones,
+              accidentals,
+              forceCommonKeys: forceCommonKeys,
+            ),
+            capo: change.capo,
+            transposition: change.transposition,
+            transposeQualifier: change.transposeQualifier,
+          ),
+      ]),
     );
   }
 
@@ -166,7 +206,8 @@ class Song {
           other.formatting == formatting &&
           other.tocSuppressed == tocSuppressed &&
           other.titlesAlignment == titlesAlignment &&
-          other.diagrams == diagrams;
+          other.diagrams == diagrams &&
+          listEquals(other.pitchChanges, pitchChanges);
 
   @override
   int get hashCode => Object.hash(
@@ -178,8 +219,15 @@ class Song {
         tocSuppressed,
         titlesAlignment,
         diagrams,
+        Object.hashAll(pitchChanges),
       );
 }
+
+/// Whether [change] stands after [span] in the source.
+bool _isAfter(SourceSpan? change, SourceSpan span) =>
+    change != null &&
+    (change.line > span.line ||
+        change.line == span.line && change.column > span.column);
 
 /// Transposes a metadata key spelling.
 ///

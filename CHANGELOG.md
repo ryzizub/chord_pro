@@ -16,6 +16,12 @@
 
 ### New
 
+* `Song.pitchAt(line.span)` gives the key, the capo and the transposition in
+  effect at a line, as a `SongPitch`. A `{transpose}` adds to the ones before
+  it and is taken back by a `{transpose}` without a value. `printedKey` and
+  `soundingKey` are the `key.print` and `key.sound` of ChordPro.
+  `Song.pitchChanges` lists every place where one of them changes.
+  Spec: <https://www.chordpro.org/chordpro/keys_and_transpositions/>
 * `Chord.isRootless` tells a chord of only a bass (`/B`) from other chords.
 * A Roman numeral may start with an accidental: `bVII`, `#IV`.
 
