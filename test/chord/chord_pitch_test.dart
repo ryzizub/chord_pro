@@ -34,103 +34,12 @@ const _qualities = [
 
 /// The pitches a test expects, worked out here so that a mistake of the
 /// library cannot hide behind the same mistake in its test.
-Map<String, int> _pitches() => {
-      for (final letter in _letters.entries)
-        for (final accidental in _accidentals.entries)
-          '${letter.key}${accidental.key}':
-              (letter.value + accidental.value) % 12,
-      ..._namedPitches,
-    };
-
-void main() {
-  group('Chord.transpose', () {
-    late Map<String, int> pitches;
-
-    setUp(() {
-      pitches = _pitches();
-    });
-
-    /// Calls [check] for both spellings and every shift within an octave.
-    void forEachShift(
-      void Function(int shift, AccidentalPreference accidentals) check,
-    ) {
-      for (final accidentals in AccidentalPreference.values) {
-        for (var shift = -11; shift <= 11; shift++) {
-          check(shift, accidentals);
-        }
-      }
-    }
-
-    test('moves every root to the right pitch and keeps the rest', () {
-      final failures = <String>[];
-      forEachShift((shift, accidentals) {
-        for (final root in pitches.entries) {
-          for (final quality in _qualities) {
-            final name = '${root.key}$quality';
-            // An accidental after a bare letter belongs to the letter.
-            if (_joins(root.key, quality)) continue;
-            final moved = Chord.tryParse(name)
-                ?.transpose(shift, accidentals: accidentals);
-            final suffix = moved == null
-                ? null
-                : [quality, '($quality)'].firstWhere(
-                    moved.raw.endsWith,
-                    orElse: () => '?',
-                  );
-            final note = moved?.raw
-                .substring(0, moved.raw.length - (suffix?.length ?? 0));
-            if (pitches[note] != (root.value + shift) % 12) {
-              failures.add('$name $shift $accidentals: ${moved?.raw}');
-            }
-          }
-        }
-      });
-      expect(failures, isEmpty);
-    });
-
-    test('moves every bass to the right pitch', () {
-      final failures = <String>[];
-      forEachShift((shift, accidentals) {
-        for (final root in pitches.entries) {
-          for (final bass in pitches.entries) {
-            for (final name in [
-              '${root.key}m7/${bass.key}',
-              '${root.key}/${bass.key.toLowerCase()}',
-              '/${bass.key}',
-            ]) {
-              final moved = Chord.tryParse(name)
-                  ?.transpose(shift, accidentals: accidentals);
-              final parts = moved?.raw.split('/') ?? ['', ''];
-              final low = parts.last;
-              final note =
-                  low.isEmpty ? low : low[0].toUpperCase() + low.substring(1);
-              if (pitches[note] != (bass.value + shift) % 12) {
-                failures.add('$name $shift $accidentals: ${moved?.raw}');
-              }
-            }
-          }
-        }
-      });
-      expect(failures, isEmpty);
-    });
-
-    test('gives a name that reads back as the same chord', () {
-      final failures = <String>[];
-      forEachShift((shift, accidentals) {
-        for (final root in pitches.keys) {
-          for (final quality in _qualities) {
-            final moved = Chord.tryParse('$root$quality/$root')
-                ?.transpose(shift, accidentals: accidentals);
-            if (moved == null || Chord.tryParse(moved.raw) != moved) {
-              failures.add('$root$quality $shift: ${moved?.raw}');
-            }
-          }
-        }
-      });
-      expect(failures, isEmpty);
-    });
-  });
-}
+final Map<String, int> _pitches = {
+  for (final letter in _letters.entries)
+    for (final accidental in _accidentals.entries)
+      '${letter.key}${accidental.key}': (letter.value + accidental.value) % 12,
+  ..._namedPitches,
+};
 
 /// Whether [root] and [quality] together read as another chord: `C` and `b5`
 /// is C flat with a fifth, `C##` and `9` is C sharp with a sharp ninth.
@@ -139,4 +48,103 @@ bool _joins(String root, String quality) {
   if (isDouble) return quality.startsWith(RegExp('5|9|11|13'));
   return quality.startsWith(RegExp('[b#]')) &&
       (root.length == 1 || quality.startsWith(root[root.length - 1]));
+}
+
+/// Every shift within an octave in both spellings.
+final List<(int, AccidentalPreference)> _shifts = [
+  for (final accidentals in AccidentalPreference.values)
+    for (var shift = -11; shift <= 11; shift++) (shift, accidentals),
+];
+
+/// The pitch of the note that [text] ends with after its `/`, in either case.
+int? _bassPitch(String text) {
+  final note = text.substring(text.lastIndexOf('/') + 1);
+  return _pitches[note[0].toUpperCase() + note.substring(1)];
+}
+
+/// The pitch of the root of [chord], whose name ends with [quality].
+int? _rootPitch(String chord, String quality) {
+  for (final suffix in [quality, '($quality)']) {
+    if (!chord.endsWith(suffix)) continue;
+    return _pitches[chord.substring(0, chord.length - suffix.length)];
+  }
+  return null;
+}
+
+/// The chords [names] whose pitch after a shift is not the [before] one moved
+/// by as much, or that do not parse. [pitchOf] reads the pitch from a name.
+List<String> _wrongPitches(
+  Iterable<String> names, {
+  required int before,
+  required int? Function(String name) pitchOf,
+}) =>
+    [
+      for (final name in names)
+        for (final (shift, accidentals) in _shifts)
+          if (_moved(name, shift, accidentals) case final moved
+              when moved == null || pitchOf(moved) != (before + shift) % 12)
+            '$name $shift ${accidentals.name}: $moved',
+    ];
+
+String? _moved(String name, int shift, AccidentalPreference accidentals) =>
+    Chord.tryParse(name)?.transpose(shift, accidentals: accidentals).raw;
+
+/// The chords [names] that do not read back as the same chord after a shift.
+List<String> _changedByReading(Iterable<String> names) => [
+      for (final name in names)
+        for (final (shift, accidentals) in _shifts)
+          if (Chord.tryParse(name)?.transpose(shift, accidentals: accidentals)
+              case final moved
+              when moved == null || Chord.tryParse(moved.raw) != moved)
+            '$name $shift: ${moved?.raw}',
+    ];
+
+/// Every root with every quality that goes with it.
+List<String> _wrongRoots() => [
+      for (final MapEntry(key: root, value: pitch) in _pitches.entries)
+        for (final quality in _qualities)
+          if (!_joins(root, quality))
+            ..._wrongPitches(
+              ['$root$quality'],
+              before: pitch,
+              pitchOf: (name) => _rootPitch(name, quality),
+            ),
+    ];
+
+/// Every bass under every root, and without one.
+List<String> _wrongBasses() => [
+      for (final MapEntry(key: bass, value: pitch) in _pitches.entries)
+        ..._wrongPitches(
+          [
+            '/$bass',
+            for (final root in _pitches.keys) ...[
+              '${root}m7/$bass',
+              '$root/${bass.toLowerCase()}',
+            ],
+          ],
+          before: pitch,
+          pitchOf: _bassPitch,
+        ),
+    ];
+
+/// Every root with every quality, over its own bass.
+List<String> _slashChords() => [
+      for (final root in _pitches.keys)
+        for (final quality in _qualities) '$root$quality/$root',
+    ];
+
+void main() {
+  group('Chord.transpose', () {
+    test('moves every root to the right pitch and keeps the rest', () {
+      expect(_wrongRoots(), isEmpty);
+    });
+
+    test('moves every bass to the right pitch', () {
+      expect(_wrongBasses(), isEmpty);
+    });
+
+    test('gives a name that reads back as the same chord', () {
+      expect(_changedByReading(_slashChords()), isEmpty);
+    });
+  });
 }

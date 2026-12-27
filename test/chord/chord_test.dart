@@ -1,6 +1,13 @@
 import 'package:chord_pro/chord_pro.dart';
 import 'package:test/test.dart';
 
+/// What [read] gives for the chord of each name in [names].
+Map<String, T> _forEach<T>(
+  Iterable<String> names,
+  T Function(Chord chord) read,
+) =>
+    {for (final name in names) name: read(Chord.tryParse(name)!)};
+
 void main() {
   group('Chord.tryParse', () {
     test('parses a plain letter chord', () {
@@ -125,10 +132,10 @@ void main() {
         'As': ('As', null),
         'Es7': ('Es', null),
       };
-      for (final MapEntry(key: raw, value: (root, quality)) in chords.entries) {
-        final chord = Chord.tryParse(raw)!;
-        expect((chord.root, chord.quality), equals((root, quality)));
-      }
+      expect(
+        _forEach(chords.keys, (chord) => (chord.root, chord.quality)),
+        equals(chords),
+      );
     });
 
     test('gives an altered degree to the extension, not to the root', () {
@@ -139,11 +146,10 @@ void main() {
         'Bbb7': ('Bbb', '7'),
         'Cb5': ('Cb', '5'),
       };
-      for (final MapEntry(key: raw, value: (root, extension))
-          in chords.entries) {
-        final chord = Chord.tryParse(raw)!;
-        expect((chord.root, chord.extension), equals((root, extension)));
-      }
+      expect(
+        _forEach(chords.keys, (chord) => (chord.root, chord.extension)),
+        equals(chords),
+      );
     });
 
     test('reads ma as major and o as diminished', () {
@@ -154,15 +160,10 @@ void main() {
         'Comit5': (null, 'omit5'),
         'Cminor': ('minor', null),
       };
-      for (final MapEntry(key: raw, value: (quality, extension))
-          in chords.entries) {
-        final chord = Chord.tryParse(raw)!;
-        expect(
-          (chord.quality, chord.extension),
-          equals((quality, extension)),
-          reason: raw,
-        );
-      }
+      expect(
+        _forEach(chords.keys, (chord) => (chord.quality, chord.extension)),
+        equals(chords),
+      );
     });
 
     test('parses a bass without a chord as rootless', () {
@@ -183,9 +184,8 @@ void main() {
     });
 
     test('returns null for a slash without a note', () {
-      for (final raw in ['/', '/x', '/3', '/9', '/Am', '//']) {
-        expect(Chord.tryParse(raw), isNull, reason: raw);
-      }
+      const names = ['/', '/x', '/3', '/9', '/Am', '//'];
+      expect(names.map(Chord.tryParse), everyElement(isNull));
     });
 
     test('takes the bass from the last slash', () {
@@ -198,15 +198,19 @@ void main() {
     });
 
     test('keeps a slash part that is no note, unless a chord is in it', () {
-      for (final raw in ['C/x', 'C/9', 'C/2', 'Am7/riff']) {
-        final chord = Chord.tryParse(raw)!;
-        expect(chord.bass, isNull, reason: raw);
-        expect(chord.raw, equals(raw));
-      }
+      const chords = {
+        'C/x': (null, 'C/x'),
+        'C/9': (null, 'C/9'),
+        'C/2': (null, 'C/2'),
+        'Am7/riff': (null, 'Am7/riff'),
+      };
+      expect(
+        _forEach(chords.keys, (chord) => (chord.bass, chord.raw)),
+        equals(chords),
+      );
       // Moving only the first chord of these would be wrong.
-      for (final raw in ['C/G/E', 'C/G D', 'C/x/G', 'A/B section']) {
-        expect(Chord.tryParse(raw), isNull, reason: raw);
-      }
+      const several = ['C/G/E', 'C/G D', 'C/x/G', 'A/B section'];
+      expect(several.map(Chord.tryParse), everyElement(isNull));
     });
 
     test('accepts a lower case bass', () {
@@ -241,11 +245,15 @@ void main() {
     });
 
     test('a Roman numeral may start with an accidental', () {
-      for (final raw in ['bVII', '#iv', '♭III']) {
-        final chord = Chord.tryParse(raw)!;
-        expect(chord.system, equals(ChordSystem.roman), reason: raw);
-        expect(chord.root, equals(raw), reason: raw);
-      }
+      const chords = {
+        'bVII': (ChordSystem.roman, 'bVII'),
+        '#iv': (ChordSystem.roman, '#iv'),
+        '♭III': (ChordSystem.roman, '♭III'),
+      };
+      expect(
+        _forEach(chords.keys, (chord) => (chord.system, chord.root)),
+        equals(chords),
+      );
       expect(
         Chord.tryParse('bVII', notesMode: true)!.system,
         equals(ChordSystem.roman),
@@ -376,9 +384,10 @@ void main() {
         'Asus4': 'Bsus4',
         'Esus4': 'F#sus4',
       };
-      for (final MapEntry(key: raw, value: moved) in chords.entries) {
-        expect(Chord.tryParse(raw)!.transpose(2).raw, equals(moved));
-      }
+      expect(
+        _forEach(chords.keys, (chord) => chord.transpose(2).raw),
+        equals(chords),
+      );
     });
 
     test('moves a rootless chord by its bass', () {
@@ -406,9 +415,11 @@ void main() {
     });
 
     test('keeps a no-chord marker', () {
-      for (final raw in ['NC', 'N.C.', 'N.C']) {
-        expect(Chord.tryParse(raw)!.transpose(2).raw, equals(raw));
-      }
+      const markers = {'NC': 'NC', 'N.C.': 'N.C.', 'N.C': 'N.C'};
+      expect(
+        _forEach(markers.keys, (chord) => chord.transpose(2).raw),
+        equals(markers),
+      );
     });
 
     test('keeps a hand-made chord whose raw does not match its parts', () {
