@@ -100,6 +100,120 @@ void main() {
       expect(c7.extension, '7');
     });
 
+    test('reads Dutch note names as roots and basses', () {
+      expect(
+        Chord.tryParse('Esm7/Bes'),
+        equals(
+          const Chord(
+            system: ChordSystem.letter,
+            root: 'Es',
+            quality: 'm',
+            extension: '7',
+            bass: Chord(system: ChordSystem.letter, root: 'Bes', raw: 'Bes'),
+            raw: 'Esm7/Bes',
+          ),
+        ),
+      );
+    });
+
+    test('tells A and E with sus from As and Es', () {
+      final chords = {
+        'Asus4': ('A', 'sus4'),
+        'Esus4': ('E', 'sus4'),
+        'Assus4': ('As', 'sus4'),
+        'Essus4': ('Es', 'sus4'),
+        'As': ('As', null),
+        'Es7': ('Es', null),
+      };
+      for (final MapEntry(key: raw, value: (root, quality)) in chords.entries) {
+        final chord = Chord.tryParse(raw)!;
+        expect((chord.root, chord.quality), equals((root, quality)));
+      }
+    });
+
+    test('gives an altered degree to the extension, not to the root', () {
+      final chords = {
+        'Bbb5': ('Bb', 'b5'),
+        'F##11': ('F#', '#11'),
+        'Bbb': ('Bbb', null),
+        'Bbb7': ('Bbb', '7'),
+        'Cb5': ('Cb', '5'),
+      };
+      for (final MapEntry(key: raw, value: (root, extension))
+          in chords.entries) {
+        final chord = Chord.tryParse(raw)!;
+        expect((chord.root, chord.extension), equals((root, extension)));
+      }
+    });
+
+    test('reads ma as major and o as diminished', () {
+      final chords = {
+        'Cma7': ('ma', '7'),
+        'Cmadd9': ('m', 'add9'),
+        'Co7': ('o', '7'),
+        'Comit5': (null, 'omit5'),
+        'Cminor': ('minor', null),
+      };
+      for (final MapEntry(key: raw, value: (quality, extension))
+          in chords.entries) {
+        final chord = Chord.tryParse(raw)!;
+        expect(
+          (chord.quality, chord.extension),
+          equals((quality, extension)),
+          reason: raw,
+        );
+      }
+    });
+
+    test('parses a bass without a chord as rootless', () {
+      final chord = Chord.tryParse('/B');
+      expect(
+        chord,
+        equals(
+          const Chord(
+            system: ChordSystem.letter,
+            root: '',
+            bass: Chord(system: ChordSystem.letter, root: 'B', raw: 'B'),
+            raw: '/B',
+          ),
+        ),
+      );
+      expect(chord!.isRootless, isTrue);
+      expect(Chord.tryParse('G/B')!.isRootless, isFalse);
+    });
+
+    test('returns null for a slash without a note', () {
+      for (final raw in ['/', '/x', '/3', '/9', '/Am', '//']) {
+        expect(Chord.tryParse(raw), isNull, reason: raw);
+      }
+    });
+
+    test('takes the bass from the last slash', () {
+      final chord = Chord.tryParse('C6/9/G')!;
+      expect(chord.extension, equals('6/9'));
+      expect(chord.bass?.root, equals('G'));
+      final plain = Chord.tryParse('C6/9')!;
+      expect(plain.extension, equals('6/9'));
+      expect(plain.bass, isNull);
+    });
+
+    test('keeps a slash part that is no note, unless a chord is in it', () {
+      for (final raw in ['C/x', 'C/9', 'C/2', 'Am7/riff']) {
+        final chord = Chord.tryParse(raw)!;
+        expect(chord.bass, isNull, reason: raw);
+        expect(chord.raw, equals(raw));
+      }
+      // Moving only the first chord of these would be wrong.
+      for (final raw in ['C/G/E', 'C/G D', 'C/x/G', 'A/B section']) {
+        expect(Chord.tryParse(raw), isNull, reason: raw);
+      }
+    });
+
+    test('accepts a lower case bass', () {
+      expect(Chord.tryParse('C/g')!.bass?.root, equals('g'));
+      expect(Chord.tryParse('Gm/bb')!.bass?.root, equals('bb'));
+    });
+
     test('parses NC as a no-chord marker', () {
       final c = Chord.tryParse('NC')!;
       expect(c.root, 'NC');
@@ -124,6 +238,26 @@ void main() {
       final c = Chord.tryParse('#4')!;
       expect(c.system, ChordSystem.nashville);
       expect(c.root, '#4');
+    });
+
+    test('a Roman numeral may start with an accidental', () {
+      for (final raw in ['bVII', '#iv', '♭III']) {
+        final chord = Chord.tryParse(raw)!;
+        expect(chord.system, equals(ChordSystem.roman), reason: raw);
+        expect(chord.root, equals(raw), reason: raw);
+      }
+      expect(
+        Chord.tryParse('bVII', notesMode: true)!.system,
+        equals(ChordSystem.roman),
+      );
+    });
+
+    test('a Roman numeral ends where the number ends', () {
+      final chord = Chord.tryParse('viio7')!;
+      expect(chord.root, equals('vii'));
+      expect(chord.quality, equals('o'));
+      expect(Chord.tryParse('IVI'), isNull);
+      expect(Chord.tryParse('V7/V')!.bass?.root, equals('V'));
     });
 
     test('notes mode makes a lowercase root a letter chord', () {
@@ -170,7 +304,7 @@ void main() {
     });
 
     test('returns null for an unrecognised root', () {
-      expect(transposeRoot('H#', 1), isNull);
+      expect(transposeRoot('Bis', 1), isNull);
       expect(transposeRoot('zz', 1), isNull);
     });
 
@@ -230,6 +364,56 @@ void main() {
     test('treats German H as B for transposition', () {
       final c = Chord.tryParse('H')!.transpose(1);
       expect(c.root, 'C');
+    });
+
+    test('moves a Dutch name to its pitch', () {
+      final chords = {
+        'Es': 'F',
+        'Bes7': 'C7',
+        'C/Es': 'D/F',
+        'Esm7': 'Fm7',
+        'Fis/Ais': 'G#/C',
+        'Asus4': 'Bsus4',
+        'Esus4': 'F#sus4',
+      };
+      for (final MapEntry(key: raw, value: moved) in chords.entries) {
+        expect(Chord.tryParse(raw)!.transpose(2).raw, equals(moved));
+      }
+    });
+
+    test('moves a rootless chord by its bass', () {
+      final chord = Chord.tryParse('/B')!.transpose(2);
+      expect(chord, equals(Chord.tryParse('/C#')));
+    });
+
+    test('moves a lower case bass and keeps its case', () {
+      expect(Chord.tryParse('C/g')!.transpose(2).raw, equals('D/a'));
+      expect(Chord.tryParse('C/g')!.transpose(1).raw, equals('C#/g#'));
+    });
+
+    test('keeps a lower case root of notes mode in lower case', () {
+      final chord = Chord.tryParse('f', notesMode: true)!;
+      expect(chord.transpose(2).raw, equals('g'));
+    });
+
+    test('separates an altered degree that would join the new root', () {
+      expect(Chord.tryParse('Bbb5')!.transpose(2).raw, equals('C(b5)'));
+      expect(Chord.tryParse('C#b5')!.transpose(1).raw, equals('D(b5)'));
+      expect(Chord.tryParse('Bbb5')!.transpose(3).raw, equals('C#b5'));
+      final flat = Chord.tryParse('Bbb5')!
+          .transpose(3, accidentals: AccidentalPreference.flats);
+      expect(flat.raw, equals('Dbb5'));
+    });
+
+    test('keeps a no-chord marker', () {
+      for (final raw in ['NC', 'N.C.', 'N.C']) {
+        expect(Chord.tryParse(raw)!.transpose(2).raw, equals(raw));
+      }
+    });
+
+    test('keeps a hand-made chord whose raw does not match its parts', () {
+      const chord = Chord(system: ChordSystem.letter, root: 'C', raw: 'x');
+      expect(chord.transpose(2).raw, equals('D'));
     });
 
     test('accepts unicode-accidental roots when transposing', () {

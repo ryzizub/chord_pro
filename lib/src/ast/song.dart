@@ -6,6 +6,7 @@ import 'package:chord_pro/src/ast/section.dart';
 import 'package:chord_pro/src/ast/titles_alignment.dart';
 import 'package:chord_pro/src/chord/chord.dart';
 import 'package:chord_pro/src/chord/chord_definition.dart';
+import 'package:chord_pro/src/chord/note_name.dart';
 import 'package:chord_pro/src/directive/directive.dart';
 import 'package:chord_pro/src/inline/inline_token.dart';
 import 'package:chord_pro/src/util/equality.dart';
@@ -183,9 +184,10 @@ class Song {
 /// Transposes a metadata key spelling.
 ///
 /// Letter-system spellings (`G`, `Am`, `F#m7`) are remapped through the
-/// chromatic scale, preserving any quality/extension suffix. Unrecognised
-/// or non-letter spellings (e.g. Nashville/Roman keys, free text) are
-/// returned verbatim so callers don't lose the original value.
+/// chromatic scale, preserving any quality/extension suffix or the name of a
+/// mode (`D dorian`). Unrecognised or non-letter spellings (e.g.
+/// Nashville/Roman keys, free text) are returned verbatim so callers don't
+/// lose the original value.
 String? _transposeKey(
   String? key,
   int semitones,
@@ -194,7 +196,19 @@ String? _transposeKey(
 }) {
   if (key == null) return null;
   final chord = Chord.tryParse(key);
-  if (chord == null || chord.system != ChordSystem.letter) return key;
+  if (chord == null) {
+    final end = NoteName.readFrom(key)?.length ?? 0;
+    final mode = key.substring(end);
+    if (end == 0 || !_modeName.hasMatch(mode)) return key;
+    final root = transposeRoot(
+      key.substring(0, end),
+      semitones,
+      accidentals: accidentals,
+      forceCommonKeys: forceCommonKeys,
+    );
+    return '$root$mode';
+  }
+  if (chord.system != ChordSystem.letter) return key;
   return chord
       .transpose(
         semitones,
@@ -203,6 +217,13 @@ String? _transposeKey(
       )
       .raw;
 }
+
+/// The name of a mode after the root of a key, in full or shortened.
+final RegExp _modeName = RegExp(
+  r'^\s*(?:ionian|dorian|phrygian|lydian|mixolydian|aeolian|locrian'
+  r'|ion|dor|phr|lyd|mix|aeo|loc)$',
+  caseSensitive: false,
+);
 
 Line _transposeLine(
   Line line,

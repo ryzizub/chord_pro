@@ -4,10 +4,23 @@ The parser is more lenient than the published spec in a few places. Each extensi
 
 | Extension                       | Spec equivalent      | Notes                                                  |
 |---------------------------------|----------------------|--------------------------------------------------------|
-| `H` letter root                 | `B`                  | German notation for B natural.                         |
+| `H` letter root                 | `B`                  | German notation for B natural. The reference reads it only with its German or Scandinavian `notes`. |
+| `Cb`, `Fb`, `E#`, `B#`, `Ces`, `Fes`, `Eis` | `B`, `E`, `F`, `C` | White keys written with an accidental. The reference takes them for no chord. |
+| `F##`, `Bbb`                    | `G`, `A`             | Double accidentals. Before 5, 9, 11 or 13 the second sign belongs to the degree: `Bbb5` is `Bb` with `b5`. |
+| `C/g`                           | `C/G`                | A bass in lower case. It stays in lower case when transposed; the reference leaves it at its old pitch. |
 | `♯` (U+266F), `♭` (U+266D)      | `#`, `b`             | Unicode accidentals.                                   |
-| `ø`, `°`                        | `h`, `0` / `dim`     | Half-diminished and diminished glyphs.                 |
+| `ø`, `°`, `o`                   | `h`, `0` / `dim`     | Half-diminished and diminished signs.                  |
+| `major`, `ma`, `minor`          | `maj`, `min`         | Other spellings of the qualifiers.                     |
+| `C7(b9)`, `CM7`, `C7M`, `CΔ7`, `C7+5`, `C*` | —        | Extensions beyond the built-in list of the reference, as long as each word in them belongs to a chord name (`maj`, `sus`, `add`, `omit`, `alt`, …). |
 | `NC`, `N.C.`, `N.C`             | —                    | No-chord markers; spec is silent.                      |
 | Backslash escapes inside lyrics | —                    | Escape `[`, `]`, `{`, `}`, `\` inside lyric lines.     |
 | Mid-lyric `{…}` directives      | —                    | Spec requires directives to occupy a whole line.       |
 | `{name-!sel}`, `{name+sel}`     | `{name-sel!}`        | Legacy negative-selector forms; new files use the spec form. |
+
+## Differences from the reference implementation
+
+Checked against ChordPro 6.111.1.
+
+- **Words are never transposed.** The reference reads `[Chorus]` as no chord, but transposes it to `[Dhorus]` all the same, because it accepts any extension while it transposes. Here a word stays as written.
+- **`[C/x]`** keeps its slash part and moves to `[D/x]`. The reference does the same only while it transposes.
+- **An altered degree never joins the root.** `Bbb5` up two semitones is `C(b5)`. The reference gives `Cb5`, which reads as C flat with a fifth.

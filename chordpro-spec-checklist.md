@@ -186,7 +186,7 @@ Order of components inside `[ ]`: **root → qualifier → extension → bass-sl
 
 ### 2.11 Parsing modes
 
-- [x] Strict mode rejects unknown extensions; relaxed mode permits custom extensions. **Parser is permanently in relaxed mode (matches the 6.100 default).** (chordpro-chords)
+- [x] Strict mode rejects unknown extensions; relaxed mode permits custom extensions. **Strict is the default (`settings.chordnames : strict`).** (chordpro-chords)
 - [x] Notes mode: lowercase note names (`a`–`g`) treated as chords without diagram support. Surfaced via `notesMode: true` on `Chord.tryParse`, `tokenizeInline`, `assemble`, `ChordPro.parse`, and `ChordPro.parseSong`. Requires `settings.notes` configuration. (chordpro-chords; 0.978 relnotes: "Alternative note naming systems (Latin, Solfege)")
 
 ### 2.12 Markup inside chord brackets

@@ -1,3 +1,41 @@
+## Unreleased
+
+### Breaking
+
+* `Chord.tryParse` returns `null` for a word that only starts like a chord, such
+  as `Chorus`, `Verse`, `D.C.` or `Bis`, so `ChordToken.chord` is `null` for
+  `[Chorus]`. Show `ChordToken.raw` when `chord` is `null`. A bracket that holds
+  several chords, such as `[G C]`, is no longer read as its first chord either.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-chords/>
+* A chord of only a bass, such as `/B`, is now a `Chord` with an empty `root`.
+  Check `Chord.isRootless` before you use `Chord.root`.
+* `Chord.root` may hold a longer note name than one letter and one accidental:
+  `Es`, `Bes`, `F##`. `[Es]` was the chord `E` with the extension `s`.
+* A lower case root stays in lower case in `Chord.transpose` and
+  `transposeRoot`: `f` up two semitones is `g`, not `G`.
+
+### New
+
+* `Chord.isRootless` tells a chord of only a bass (`/B`) from other chords.
+* A Roman numeral may start with an accidental: `bVII`, `#IV`.
+
+### Fixed
+
+* Dutch note names (`Cis`, `Es`, `Bes`, …) are read as roots, as basses and as
+  the key. `Bes7` up two semitones is `C7`, not `Bs7`.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-chords/>
+* `Cb`, `Fb`, `E#`, `B#` and double accidentals such as `F##` move with the
+  other chords. They used to stay at their old pitch.
+* `/B` moves with the other chords.
+* Words in brackets are no longer transposed: `[Chorus]` stays `[Chorus]`
+  instead of turning into `[Dhorus]`.
+* A bass in lower case moves: `C/g` up two semitones is `D/a`.
+* The bass is what follows the last slash, so `C6/9/G` has the bass `G`.
+* `Cma7` is read as major, not as minor.
+* `C6/9` keeps the whole `6/9` in `Chord.extension`, and `Co7` has the quality
+  `o`.
+* `Bbb5` up two semitones is `C(b5)`, not `Cb5`, which is another chord.
+
 ## 0.9.0
 
 ChordPro 6.111 release. The parser is audited against ChordPro 6.111.1, whose
