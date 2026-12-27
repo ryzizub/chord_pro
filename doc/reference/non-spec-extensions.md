@@ -18,6 +18,10 @@ The parser is more lenient than the published spec in a few places. Each extensi
 | `[G C]`, `[C-G]`, `[Am riff]`, `[G (hold)]` | `[G] [C]`, `[Am] [*riff]` | Several chords or a remark in one bracket. The reference reads no chord in them, and moves only the first one. |
 | Mid-lyric `{…}` directives      | —                    | Spec requires directives to occupy a whole line.       |
 | `{name-!sel}`, `{name+sel}`     | `{name-sel!}`        | Legacy negative-selector forms; new files use the spec form. |
+| `{start_of_grille}` … `{end_of_grille}` | `{start_of_grid}` | Read as `SectionKind.grille` with a verbatim body. chordpro.org has no page for it, and the reference implementation has it disabled. |
+| Quotes around a bare label, `{sov: "Verse 1"}` | `{sov: Verse 1}` | The quotes are left out of the label; the reference implementation prints them. |
+| `\\` at the end of a line      | —                    | A backslash that ends the line; the reference implementation joins the next line to it. |
+| `{new_song}` in a section hidden by its selector | —  | Starts the next song; the reference implementation skips it and joins the two songs. |
 
 ## Differences from the reference implementation
 

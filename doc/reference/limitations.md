@@ -3,6 +3,17 @@
 - Pango-style markup (`<b>`, `<i>`, `<span …>`, `<sym …/>`, `<img …/>`, `<strut …/>`) inside lyrics and comments is preserved verbatim — no inline parsing or rendering.
 - `{define format="…"}` is captured as a typed `String` but the `%{…}` substitutions inside it are not interpreted (rendering concern).
 - The directive parser closes on the first unescaped `}`, so attribute values cannot themselves contain a literal `}`.
+- `%{…}` metadata substitutions in lyrics, comments, labels and directive values are not resolved (rendering concern).
+- A TAB character is kept as it is; the spec turns it into one space.
+- `\n` in a label does not start a new line: `label="Verse 1\nAll"` is read as `Verse 1nAll`.
+- `{image: "score.png"}` without `src=` leaves `ImageDirective.src` null. Write `{image: src="score.png"}`.
+- A metadata value is not split at `; `: `{artist: A; B}` is one artist. Use one directive for each value.
+- Only the last `{album}` is on `Metadata.album`; the others are in `Song.directives`.
+- `{tempo}`, `{year}` and `{capo}` take whole numbers only. Another value, such as `{tempo: 120.5}`, is reported and stays in `Song.directives`.
+- `{chord}` has no line of its own in the song body. It is an entry in `Song.chordDefinitions`, and its position is in `Song.directives`.
+- An empty formatting directive (`{chordcolour}`) does not go back to the previous value on `Song.formatting`.
+- A selector is not matched against metadata: `{comment-artist: …}` is active only when the caller passes `artist` in `selectors`.
+- A `{start_of_grid}` without a shape has no shape values on `Section.gridAttributes`; the shape of the preceding grid is not carried over.
 - `{pagetype}` lands in `Song.directives` only — no typed access.
 - The `[^]` chord-recall operator (ChordPro 6.070, experimental) is emitted as a `ChordRecallToken` in the inline token stream; advancing the active cc-set cursor is a rendering concern.
 - `{start_of_grid}` bodies are captured verbatim, so the grid token vocabulary (`.` empty cell, `/` play-here, `~` multi-chord cell, bar and volta symbols, `%`/`%%` repeats, and the 6.080 strum indicators) is not surfaced as tokens, and `Song.transposed` leaves chords inside a grid at their original pitch. Because
