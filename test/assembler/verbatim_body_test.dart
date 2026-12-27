@@ -130,6 +130,26 @@ void main() {
       expect(result.diagnostics, isEmpty);
     });
 
+    test('an indented `#` line is body text', () {
+      final song = ChordPro.parseSong(
+        '{start_of_ly}\n #(x)\n# remark\n{end_of_ly}',
+      );
+      expect(song.sections.single.lines.map((l) => l.verbatim), [' #(x)']);
+    });
+
+    test('an end directive with a space before its name is body text', () {
+      final song = ChordPro.parseSong('{sot}\n{ eot }\n{eot}');
+      expect(song.sections.single.lines.map((l) => l.verbatim), ['{ eot }']);
+    });
+
+    test('a grid also ends with a space before the name', () {
+      final song = ChordPro.parseSong('{sog}\n| C |\n{ eog }\nlyric');
+      expect(
+        song.sections.map((s) => s.kind),
+        [SectionKind.grid, SectionKind.loose],
+      );
+    });
+
     test('`{new_song}` inside a verbatim body does not split the song', () {
       const source = '{start_of_tab}\n{new_song}\n{end_of_tab}\n';
       final result = ChordPro.parse(source);

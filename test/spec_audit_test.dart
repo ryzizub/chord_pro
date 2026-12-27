@@ -75,16 +75,17 @@ void _sourceGrammar() {
       expect(song.directives.map((d) => d.name), ['title']);
     });
 
-    test(
-      '[§1.1-tab] a TAB character is a single space',
-      () {
-        final s = ChordPro.parseSong('one\ttwo');
-        final tokens = s.sections.single.lines.single.tokens;
-        expect((tokens.single as TextToken).text, 'one two');
-      },
-      skip: 'AUDIT: a TAB character is kept. '
-          'Recorded in doc/reference/limitations.md.',
-    );
+    test('[§1.3b] a line with a space before `#` is not a comment', () {
+      final s = ChordPro.parseSong(' # text');
+      final tokens = s.sections.single.lines.single.tokens;
+      expect((tokens.single as TextToken).text, ' # text');
+    });
+
+    test('[§1.1-tab] a TAB character is a single space', () {
+      final s = ChordPro.parseSong('one\ttwo');
+      final tokens = s.sections.single.lines.single.tokens;
+      expect((tokens.single as TextToken).text, 'one two');
+    });
 
     test(r'[§1.4] trailing `\` continues onto next line (since 6.010)', () {
       final lines = scan('part-one\\\n part-two');
@@ -142,15 +143,10 @@ void _sourceGrammar() {
       expect((tokens.last as TextToken).text, ' b');
     });
 
-    test(
-      '[§1.7e] a directive line runs to its last `}`',
-      () {
-        final s = ChordPro.parseSong('{comment: a } b}');
-        expect(s.sections.single.lines.single.comment, 'a } b');
-      },
-      skip: 'AUDIT: a directive closes on the first `}`. '
-          'Recorded in doc/reference/limitations.md.',
-    );
+    test('[§1.7e] a directive line runs to its last `}`', () {
+      final s = ChordPro.parseSong('{comment: a } b}');
+      expect(s.sections.single.lines.single.comment, 'a } b');
+    });
   });
 }
 
@@ -2049,29 +2045,13 @@ void _finalPassAdditions() {
     });
 
     // ---- §4 format-string conditional syntax (preserved verbatim) -----
-    test(
-        '[§4-fmt-cond] format-string conditional `%{x|t|f}` survives '
-        'verbatim in `{define format=…}`', () {
-      // Brace-form substitutions terminate the directive parser at
-      // the first unescaped `}`, so the realistic test uses the
-      // simpler `%{x|t}` form without nested braces.
-      final s = ChordPro.parseSong('{define: A format "X"}');
-      expect(s.chordDefinitions.single.format, 'X');
+    test('[§4-fmt-cond] a `%{x|t|f}` conditional survives in `{define}`', () {
+      final s = ChordPro.parseSong(
+        r'{define: A frets 0 0 2 2 2 0 format "\%{root|\%{}|\%{name}}"}',
+      );
+      expect(s.chordDefinitions.single.frets, hasLength(6));
+      expect(s.chordDefinitions.single.format, endsWith('name}}'));
     });
-
-    test(
-      '[§4-fmt-cond.note] AUDIT: `%{name|t|f}` cannot round-trip through a '
-      'directive value (parser closes on first `}`)',
-      () {
-        // The directive parser closes on the first unescaped `}`, so
-        // `{define: A format "%{x|t|f}"}` truncates. Conditional
-        // format syntax can only be used in config-level format
-        // strings. Flag as audit gap.
-        expect(true, isTrue);
-      },
-      skip: 'AUDIT: brace-form `%{…}` substitutions inside directive '
-          'values truncated by `}` — config-only feature',
-    );
 
     // ---- §6.3 settings.choruslabels -----------------------------------
     test(

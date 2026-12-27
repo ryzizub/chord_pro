@@ -24,26 +24,34 @@ class DirectiveMatch {
   int get hashCode => Object.hash(directive, end);
 }
 
-/// Parses the single directive that must span the whole [line].
+/// Parses the directive that spans the whole [line].
 ///
-/// Returns `null` if the line is not a pure directive line (i.e. it
-/// contains anything other than whitespace outside the `{…}`).
+/// A directive line starts with `{` and ends with `}`, so the directive
+/// runs to the last `}`: `{c: a } b}` is one comment, `a } b`, and
+/// `{c: a}{c: b}` is one directive too. Spaces and colons before the name
+/// are ignored (`Song.pm:1519`).
+/// Spec: https://www.chordpro.org/chordpro/chordpro-introduction/
+///
+/// Returns `null` if the line has anything but whitespace outside the
+/// `{…}`, or if the directive has no name.
 Directive? parseDirectiveLine(RawLine line) {
-  final trimmed = line.text.trim();
-  if (trimmed.length < 2 || trimmed.codeUnitAt(0) != 0x7B) return null;
-  if (trimmed.codeUnitAt(trimmed.length - 1) != 0x7D) return null;
-
-  final startCol = line.text.indexOf('{') + 1;
-  final match = parseDirectiveAt(line, startCol - 1);
-  if (match == null) return null;
-  if (match.end != line.text.trimRight().length) return null;
-  return match.directive;
+  final text = line.text;
+  final start = text.length - text.trimLeft().length;
+  final end = text.trimRight().length - 1;
+  if (end <= start) return null;
+  if (text.codeUnitAt(start) != 0x7B) return null;
+  if (text.codeUnitAt(end) != 0x7D) return null;
+  final inner = text.substring(start + 1, end);
+  return _directive(line, inner.replaceFirst(_beforeName, ''), start, end);
 }
+
+final RegExp _beforeName = RegExp(r'^[:\s]+');
 
 /// Parses a directive starting at [offset] (0-based) in [line].
 ///
-/// The character at [offset] must be `{`. Returns `null` if the
-/// directive is malformed (no closing `}`, empty name, …).
+/// The character at [offset] must be `{`. The directive closes at the
+/// first `}` that no backslash escapes, so text may follow it. Returns
+/// `null` if the directive is malformed (no closing `}`, empty name, …).
 DirectiveMatch? parseDirectiveAt(RawLine line, int offset) {
   final text = line.text;
   if (offset >= text.length || text.codeUnitAt(offset) != 0x7B) return null;
@@ -63,23 +71,27 @@ DirectiveMatch? parseDirectiveAt(RawLine line, int offset) {
   }
   if (end < 0) return null;
 
-  final inner = text.substring(offset + 1, end);
+  final directive =
+      _directive(line, text.substring(offset + 1, end), offset, end);
+  if (directive == null) return null;
+  return DirectiveMatch(directive: directive, end: end + 1);
+}
+
+/// Builds the directive with the text [inner] between the braces at
+/// [start] and [end] (0-based) of [line], or `null` if it has no name.
+Directive? _directive(RawLine line, String inner, int start, int end) {
   final parsed = _parseInner(inner);
   if (parsed == null) return null;
-
-  return DirectiveMatch(
-    directive: Directive(
-      name: parsed.name,
-      selector: parsed.selector,
-      polarity: parsed.polarity,
-      value: parsed.value,
-      span: SourceSpan(
-        line: line.number,
-        column: offset + 1,
-        length: end - offset + 1,
-      ),
+  return Directive(
+    name: parsed.name,
+    selector: parsed.selector,
+    polarity: parsed.polarity,
+    value: parsed.value,
+    span: SourceSpan(
+      line: line.number,
+      column: start + 1,
+      length: end - start + 1,
     ),
-    end: end + 1,
   );
 }
 

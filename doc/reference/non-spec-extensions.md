@@ -9,7 +9,7 @@ The parser is more lenient than the published spec in a few places. Each extensi
 | `ø`, `°`                        | `h`, `0` / `dim`     | Half-diminished and diminished glyphs.                 |
 | `NC`, `N.C.`, `N.C`             | —                    | No-chord markers; spec is silent.                      |
 | Backslash escapes inside lyrics | —                    | Escape `[`, `]`, `{`, `}`, `\` inside lyric lines.     |
-| Mid-lyric `{…}` directives      | —                    | Spec requires directives to occupy a whole line.       |
+| Mid-lyric `{…}` directives      | —                    | Spec requires directives to occupy a whole line. A line that starts with `{` and ends with `}` is one directive, as in the spec. |
 | `{name-!sel}`, `{name+sel}`     | `{name-sel!}`        | Legacy negative-selector forms; new files use the spec form. |
 | `{start_of_grille}` … `{end_of_grille}` | `{start_of_grid}` | Read as `SectionKind.grille` with a verbatim body. chordpro.org has no page for it, and the reference implementation has it disabled. |
 | Quotes around a bare label, `{sov: "Verse 1"}` | `{sov: Verse 1}` | The quotes are left out of the label; the reference implementation prints them. |

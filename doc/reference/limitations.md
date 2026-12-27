@@ -2,9 +2,7 @@
 
 - Pango-style markup (`<b>`, `<i>`, `<span …>`, `<sym …/>`, `<img …/>`, `<strut …/>`) inside lyrics and comments is preserved verbatim — no inline parsing or rendering.
 - `{define format="…"}` is captured as a typed `String` but the `%{…}` substitutions inside it are not interpreted (rendering concern).
-- The directive parser closes on the first unescaped `}`, so attribute values cannot themselves contain a literal `}`.
 - `%{…}` metadata substitutions in lyrics, comments, labels and directive values are not resolved (rendering concern).
-- A TAB character is kept as it is; the spec turns it into one space.
 - `\n` in a label does not start a new line: `label="Verse 1\nAll"` is read as `Verse 1nAll`.
 - `{image: "score.png"}` without `src=` leaves `ImageDirective.src` null. Write `{image: src="score.png"}`.
 - A metadata value is not split at `; `: `{artist: A; B}` is one artist. Use one directive for each value.

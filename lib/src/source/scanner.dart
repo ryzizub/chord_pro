@@ -17,6 +17,8 @@ import 'package:chord_pro/src/source/raw_line.dart';
 ///    likewise replaced by the corresponding code point. UTF-16
 ///    surrogate pairs `\uDXXX\uDYYY` are recombined into a single
 ///    astral code point.
+///  - A TAB character becomes one space, after the escapes are resolved
+///    (`Song.pm:434`), so columns do not move.
 List<RawLine> scan(String source) {
   if (source.isEmpty) return const [];
 
@@ -52,8 +54,12 @@ List<RawLine> scan(String source) {
           text.substring(0, text.length - 1) + _stripLead(physical[i + 1].text);
       i++;
     }
-    result
-        .add(RawLine(number: start.number, text: _resolveUnicodeEscapes(text)));
+    result.add(
+      RawLine(
+        number: start.number,
+        text: _resolveUnicodeEscapes(text).replaceAll('\t', ' '),
+      ),
+    );
   }
 
   return result;

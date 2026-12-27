@@ -302,8 +302,7 @@ class _Assembler {
     // stream — not even a song boundary. Nesting cannot occur, since an
     // inner `{start_of_X}` is body text too. The body itself is still
     // kept on the suppressed section (issue #36), just as verbatim lines.
-    if (directive != null &&
-        _sameSection(_endKindOf(directive.name), pending)) {
+    if (directive != null && _endsVerbatim(line, directive, pending)) {
       directives.add(directive);
       _endSuppressed(directive.span);
     } else {
@@ -336,12 +335,8 @@ class _Assembler {
     // end directive before the generic directive branch is reached).
     final openVerbatim = open;
     if (openVerbatim == null || !openVerbatim.isVerbatim) return false;
-    final closes = directive != null &&
-        _sameSection(
-          _endKindOf(directive.name),
-          _StartKind(openVerbatim.kind, openVerbatim.customKind),
-        );
-    if (closes) return false;
+    final kind = _StartKind(openVerbatim.kind, openVerbatim.customKind);
+    if (_endsVerbatim(line, directive, kind)) return false;
     openVerbatim.addLine(line);
     return true;
   }
@@ -662,6 +657,19 @@ class _Assembler {
     _finishOpen(directive.span);
   }
 }
+
+/// Whether [line] is the end directive of the open verbatim section [kind].
+///
+/// The text environments take only an end directive with nothing before its
+/// name, so `{ eot }` is a line of the tab (Song.pm:642). A grid reaches
+/// the generic directive branch, which ignores such spaces (Song.pm:1519).
+bool _endsVerbatim(RawLine line, Directive? directive, _StartKind kind) {
+  if (directive == null) return false;
+  if (!_sameSection(_endKindOf(directive.name), kind)) return false;
+  return kind.kind == SectionKind.grid || !_spaceBeforeName.hasMatch(line.text);
+}
+
+final RegExp _spaceBeforeName = RegExp(r'^\s*\{[:\s]');
 
 /// Whether [name] is the `{new_song}` song boundary or its `{ns}` alias.
 bool _isSongBoundary(String name) => name == 'new_song' || name == 'ns';
