@@ -11,5 +11,7 @@
 - **`diagrams`** — typed `{diagrams}` (or `{g}`) setting (`enabled` flag plus position enum).
 - **`pitchAt(span)`** — the key, capo and transposition in effect at a line; **`pitchChanges`** lists every place where one of them changes.
 - **`transposed(semitones, {accidentals, forceCommonKeys})`** — returns a copy with every chord shifted and named by the new key. Set `accidentals` to write only sharps or only flats, and `forceCommonKeys: true` to replace an uncommon key by its common name (`keys.force-common`).
+- **`resolved({semitones, accidentals, forceCommonKeys, decapo})`** — returns a copy with the chords as they are played: each `{transpose}` is applied, and the `{capo}` too with `decapo: true` (`settings.decapo`).
+- **`recalledChorus(section)`** — the chorus that a `{chorus}` section repeats, in a resolved song at the pitch of the recall.
 
 See also: [parsing](parsing.md), [transposing and selectors](transposing.md), [parser options](options.md).

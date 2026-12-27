@@ -33,6 +33,9 @@ Checked against ChordPro 6.111.1.
 - **A `{key}` that names no key** gives `DiagnosticCode.invalidKey` and stays on the song as written. The reference reports it and ignores the directive, so the key before it stays in effect.
 - **A `{key}` in lower case** gives the same diagnostic, but it is read and moves with the chords: `{key: am}` up two semitones is `bm`. The reference ignores it too.
 - **`{transpose: 0}`** counts as a transposition, so a bare `{transpose}` after it cancels it and not the one before. The page says that it cancels the current transposition. The reference skips a zero.
+- **A bass is named from its chord**, also in a song without a `{key}`: `[C/E]` down one semitone is `[B/D#]`, because the third of B is D sharp. The reference names it by the direction alone and gives `[B/Eb]`.
+- **`{transpose}` without a letter** follows the `{key}` in `Song.resolved`, like `{transpose: 3k}`. Without a key the sign of the sum of all transpositions decides, as in the reference: after `{transpose: -1}` and `{transpose: 3}` the chords have sharps.
+- **`{transpose: 3s}` and `{transpose: 3f}`** only choose the names of the chords. The key keeps its usual name: `{key: C}` is `Eb` with either of them.
 - **`{define: [C]}`** moves once. The reference moves it twice: with it in the song, `[C]` up two semitones comes out as `[E]`.
 - **`{capo: 0}`** takes the capo off from that line on. The reference ignores it.
 - **Minor keys are named after their relative major key:** `C#m`, `D#m`, `F#m`, `G#m` and `Bbm`. The reference writes `Dbm`, `D#m`, `Gbm`, `G#m` and `A#m`, three of which have more than six accidentals.

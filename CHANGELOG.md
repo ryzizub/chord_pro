@@ -43,6 +43,14 @@
   `soundingKey` are the `key.print` and `key.sound` of ChordPro.
   `Song.pitchChanges` lists every place where one of them changes.
   Spec: <https://www.chordpro.org/chordpro/keys_and_transpositions/>
+* `Song.resolved()` returns the song as it is played: every `{transpose}` is
+  applied to the chords after it, together with `semitones` of your own. With
+  `decapo: true` the `{capo}` is applied too, as with `settings.decapo`. The
+  letters `s` and `f` of a `{transpose}` choose sharps and flats.
+  Spec: <https://www.chordpro.org/chordpro/directives-transpose/>
+* `Song.recalledChorus(section)` gives the chorus that a `{chorus}` repeats, in
+  a resolved song at the pitch of the recall.
+  Spec: <https://www.chordpro.org/chordpro/directives-env_chorus/>
 * `Chord.transpose` takes the `key` that the chord stands in and names the new
   chord by it.
 * `ChordToken.chords` lists every chord of a bracket: two for `[G C]`, one for
