@@ -33,14 +33,16 @@ class Metadata {
     this.other = const {},
   });
 
-  // Copies [source] with [keys] and [transpose] replaced. A generative
+  // Copies [source] with what a transposition changes replaced. A generative
   // constructor must initialize every final field or the library fails
   // to compile, so a new field cannot be silently dropped from copies.
   // Reached from outside this library through [MetadataCopy].
   Metadata._copy(
     Metadata source, {
     required this.keys,
+    required this.capo,
     required this.transpose,
+    required this.transposeQualifier,
   })  : titles = source.titles,
         sortTitles = source.sortTitles,
         subtitles = source.subtitles,
@@ -55,8 +57,6 @@ class Metadata {
         times = source.times,
         tempos = source.tempos,
         duration = source.duration,
-        capo = source.capo,
-        transposeQualifier = source.transposeQualifier,
         columns = source.columns,
         tags = source.tags,
         other = source.other;
@@ -240,12 +240,24 @@ class Metadata {
 /// Internal copy helper for [Metadata]; deliberately not exported from
 /// the public barrel.
 extension MetadataCopy on Metadata {
-  /// Returns a copy of this [Metadata] with [keys] and/or [transpose]
-  /// replaced; omitted arguments keep their current value.
-  Metadata copyWith({List<String>? keys, int? transpose}) => Metadata._copy(
+  /// Returns a copy of this [Metadata] with [keys] replaced.
+  Metadata copyWith({required List<String> keys}) => Metadata._copy(
         this,
-        keys: keys ?? this.keys,
-        transpose: transpose ?? this.transpose,
+        keys: keys,
+        capo: capo,
+        transpose: transpose,
+        transposeQualifier: transposeQualifier,
+      );
+
+  /// Returns a copy of this [Metadata] with [keys] replaced and without the
+  /// transposition. With [decapo] the capo is left out too.
+  Metadata resolvedWith({required List<String> keys, required bool decapo}) =>
+      Metadata._copy(
+        this,
+        keys: keys,
+        capo: decapo ? null : capo,
+        transpose: null,
+        transposeQualifier: TransposeQualifier.none,
       );
 }
 
@@ -349,6 +361,22 @@ final RegExp _digits = RegExp(r'^\d+$');
 /// (`Song.pm:2384`).
 int? parseColumnCount(String value) =>
     _digits.hasMatch(value) ? int.tryParse(value) : null;
+
+/// Parses the value of `{transpose: N}` with its optional letter, or returns
+/// `null` when it is not of that form.
+({int semitones, TransposeQualifier qualifier})? parseTranspose(String value) {
+  final m = _transposeRe.firstMatch(value);
+  if (m == null) return null;
+  return (
+    semitones: int.parse(m.group(1)!),
+    qualifier: switch (m.group(2)?.toLowerCase()) {
+      's' || '#' || '♯' => TransposeQualifier.sharps,
+      'f' || 'b' || '♭' => TransposeQualifier.flats,
+      'k' => TransposeQualifier.followKey,
+      _ => TransposeQualifier.none,
+    },
+  );
+}
 
 /// Reduces a stream of [Directive]s into a typed [Metadata].
 ///
@@ -480,19 +508,13 @@ class _MetadataBuilder {
   }
 
   void _setTranspose(Directive d, String value) {
-    final m = _transposeRe.firstMatch(value);
-    if (m == null) {
+    final parsed = parseTranspose(value);
+    if (parsed == null) {
       _invalidNumber(d, 'transpose', value);
       return;
     }
-    transpose = int.parse(m.group(1)!);
-    final tag = m.group(2)?.toLowerCase();
-    transposeQualifier = switch (tag) {
-      's' || '#' || '♯' => TransposeQualifier.sharps,
-      'f' || 'b' || '♭' => TransposeQualifier.flats,
-      'k' => TransposeQualifier.followKey,
-      _ => TransposeQualifier.none,
-    };
+    transpose = parsed.semitones;
+    transposeQualifier = parsed.qualifier;
   }
 
   void _setInt(Directive d, String name, String value) {
