@@ -437,8 +437,6 @@ void _metadata() {
         expect(m.artists, ['A', 'B']);
         expect(m.titles, ['C; D']);
       },
-      skip: 'AUDIT: metadata values are not split. '
-          'Recorded in doc/reference/limitations.md.',
     );
 
     test('[§4-title] `{title}` and `{t}` populate titles', () {
@@ -503,10 +501,9 @@ void _metadata() {
     test(
       '[§4-album.multi] `{album}` is multi-valued',
       () {
-        fail('Metadata has no list of albums.');
+        final m = ChordPro.parseSong('{album: A}\n{album: B}').metadata;
+        expect(m.albums, ['A', 'B']);
       },
-      skip: 'AUDIT: only the last `{album}` is typed. '
-          'Recorded in doc/reference/limitations.md.',
     );
 
     test('[§4-year] `{year}` parses to int', () {
@@ -527,6 +524,16 @@ void _metadata() {
 
     test('[§4-duration-a] `{duration: 268}` accepted', () {
       expect(ChordPro.parseSong('{duration: 268}').metadata.duration, '268');
+    });
+
+    test('[§4-duration] `268` and `4:28` are the same duration', () {
+      Duration? parse(String source) =>
+          ChordPro.parseSong(source).metadata.durationValue;
+      expect(
+        parse('{duration: 268}'),
+        const Duration(minutes: 4, seconds: 28),
+      );
+      expect(parse('{duration: 4:28}'), parse('{duration: 268}'));
     });
 
     test('[§4-duration-b] `{duration: 4:28}` mm:ss form accepted', () {

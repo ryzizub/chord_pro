@@ -25,6 +25,20 @@
   and for the shape in `{start_of_grid: …}`. To add attributes, write
   `{sov: label="Verse 1" x="2"}`.
   Spec: <https://www.chordpro.org/chordpro/directives-env/>
+* A metadata value is split at `; `, so `{artist: A; B}` names two artists.
+  `{title}` and `{subtitle}` stay whole. Pass `metadataAutosplit: false` to
+  `ChordPro.parse` or `ChordPro.parseSong` to keep the values whole.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-configuration-generic/>
+
+### New
+
+* `Metadata.albums` and `Metadata.copyrights` hold every `{album}` and
+  `{copyright}`. `album` and `copyright` still hold the last one.
+  Spec: <https://www.chordpro.org/chordpro/directives-album/>
+* `Metadata.durationValue` decodes `{duration}`, so `268` and `4:28` are the
+  same `Duration`.
+  Spec: <https://www.chordpro.org/chordpro/directives-duration/>
+* `metadataAutosplit` mirrors the `metadata.autosplit` configuration option.
 
 ### Fixed
 
@@ -55,6 +69,13 @@
 * `{diagrams: none}` and `{diagrams: null}` turn the diagrams off, and a
   later `{diagrams: on}` keeps the position that was given before.
   Spec: <https://www.chordpro.org/chordpro/key_value_pairs/>
+* Metadata and formatting in a section that its selector hides no longer
+  count in `Song.metadata` and `Song.formatting`. A `{key}` inside
+  `{start_of_verse-ukulele}` changed the key for every instrument.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-directives/>
+* A metadata directive without a value, such as `{artist:}`, adds nothing.
+* `{meta: artist: A}` with a colon after the name sets the artist.
+* `{key: [C]}` is the key `C`.
 * An unknown `{titles}` value keeps the alignment that was set before it.
 
 ## 0.9.0

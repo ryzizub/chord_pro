@@ -34,6 +34,9 @@ import 'package:chord_pro/src/util/falsy.dart';
 /// lacks a `{key}` directive. Defaults to `false`, matching the ChordPro
 /// 6.100 change that flipped the built-in default from strict to forgiving.
 ///
+/// [metadataAutosplit] mirrors the `metadata.autosplit` configuration
+/// option: when `true`, a metadata value is split at `; `.
+///
 /// [preprocessors] is a list of [Preprocessor] functions applied to each
 /// physical source line (in order) before the scanner processes it.
 /// Mirrors the `parser.preprocess` ChordPro configuration option.
@@ -46,6 +49,7 @@ ParseResult assemble(
   Set<String> selectors = const {},
   bool notesMode = false,
   bool strict = false,
+  bool metadataAutosplit = true,
   List<Preprocessor> preprocessors = const [],
   String? altBrackets,
 }) {
@@ -57,6 +61,7 @@ ParseResult assemble(
     activeSelectors: activeSelectors,
     notesMode: notesMode,
     strict: strict,
+    metadataAutosplit: metadataAutosplit,
     brackets: _AltBrackets.from(altBrackets),
   );
   lines.forEach(assembler.addLine);
@@ -77,17 +82,24 @@ class _Assembler {
     required this.activeSelectors,
     required this.notesMode,
     required this.strict,
+    required this.metadataAutosplit,
     required this.brackets,
   });
 
   final Set<String> activeSelectors;
   final bool notesMode;
   final bool strict;
+  final bool metadataAutosplit;
   final _AltBrackets? brackets;
   final diagnostics = <Diagnostic>[];
   final songs = <Song>[];
 
   List<Directive> directives = <Directive>[];
+  // The part of [directives] that stands outside every section hidden by
+  // its selector. The typed views are reduced from it, because the
+  // selection "applies to _everything_ in the section"
+  // (https://www.chordpro.org/chordpro/chordpro-directives/).
+  List<Directive> visibleDirectives = <Directive>[];
   List<Section> sections = <Section>[];
   List<ChordDefinition> chordDefs = <ChordDefinition>[];
   _OpenSection? open;
@@ -192,8 +204,9 @@ class _Assembler {
     _closeSuppressedAtEndOfSong();
     _closeOpenAtEndOfSong();
     final metadata = reduceMetadata(
-      _metadataDirectives(directives, diagnostics),
+      _metadataDirectives(visibleDirectives, diagnostics),
       includeSelected: activeSelectors,
+      autosplit: metadataAutosplit,
       diagnostics: diagnostics,
     );
     // Checked against the reduced metadata rather than the raw directive
@@ -218,7 +231,7 @@ class _Assembler {
         sections: List.unmodifiable(sections),
         chordDefinitions: List.unmodifiable(chordDefs),
         formatting: reduceFormatting(
-          directives,
+          visibleDirectives,
           includeSelected: activeSelectors,
         ),
         tocSuppressed: pendingTocSuppressed,
@@ -230,6 +243,7 @@ class _Assembler {
     titlesAlignment = null;
     diagrams = null;
     directives = <Directive>[];
+    visibleDirectives = <Directive>[];
     sections = <Section>[];
     chordDefs = <ChordDefinition>[];
   }
@@ -376,6 +390,7 @@ class _Assembler {
     // Every directive lands in the stream before any branch decides what
     // else to do with it: `Song.directives` is lossless (ADR 0004).
     directives.add(directive);
+    visibleDirectives.add(directive);
 
     if (_applySongSetting(directive)) return;
 
@@ -1025,37 +1040,21 @@ Iterable<Directive> _metadataDirectives(
       );
       continue;
     }
-    final space = _firstWhitespace(value);
-    final String key;
-    final String body;
-    if (space < 0) {
-      key = value;
-      body = '';
-    } else {
-      key = value.substring(0, space);
-      body = value.substring(space + 1).trimLeft();
-    }
-    // `value` is trimmed and non-empty here, so the key is never empty:
-    // `_firstWhitespace` can only return -1 (no whitespace at all) or an
-    // index past the first character.
+    // A colon may follow the name: `{meta: artist: A}` (Song.pm:2239).
+    final match = _metaItem.firstMatch(value);
+    if (match == null) continue;
     yield Directive(
-      name: key.toLowerCase(),
+      name: match.group(1)!.toLowerCase(),
       selector: d.selector,
       polarity: d.polarity,
-      value: body,
+      value: match.group(2),
       span: d.span,
       fromMeta: true,
     );
   }
 }
 
-int _firstWhitespace(String s) {
-  for (var i = 0; i < s.length; i++) {
-    final ch = s.codeUnitAt(i);
-    if (ch == 0x20 || ch == 0x09) return i;
-  }
-  return -1;
-}
+final RegExp _metaItem = RegExp(r'^[ :]*([^ :]+)[ :]+(.*)$');
 
 /// Applies [preprocessors] to each physical line in [source] and rejoins
 /// with `\n`. Line endings are normalised to `\n` before splitting so

@@ -2,6 +2,7 @@
 
 - Positive form `{title-guitar: …}` and spec-form negation `{title-guitar!: …}`.
 - Gates metadata, formatting, sections, comments, images, layout breaks, chord recalls, and `{define}` / `{chord}` definitions.
+- Applies to everything in a section: a `{key}` or a `{chordfont}` in a hidden section does not count in `Song.metadata` and `Song.formatting`.
 
 ## Suppressed sections
 

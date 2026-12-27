@@ -1,4 +1,4 @@
-# Notes mode, strict, preprocessors
+# Notes mode, strict, metadata splitting, preprocessors
 
 ```dart
 // settings.notes: accept lowercase a–g as chord roots
@@ -7,6 +7,9 @@ final song = ChordPro.parseSong(source, notesMode: true);
 // settings.strict: warn when no {key} directive is present
 final result = ChordPro.parse(source, strict: true);
 for (final d in result.diagnostics) { /* check d.severity */ }
+
+// metadata.autosplit: keep `{artist: A; B}` as one artist
+final song3 = ChordPro.parseSong(source, metadataAutosplit: false);
 
 // parser.preprocess: rewrite each source line before parsing
 final song2 = ChordPro.parseSong(
