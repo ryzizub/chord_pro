@@ -52,6 +52,82 @@ void main() {
       expect(song.formatting.forTarget('chord').colour, 'green');
     });
 
+    group('an empty value', () {
+      FormattingProps text(String source) =>
+          ChordPro.parseSong(source).formatting.forTarget('text');
+
+      test('goes back one step for each directive', () {
+        const source = '{textcolour: red}\n{textcolour: green}';
+        expect(text(source).colour, 'green');
+        expect(text('$source\n{textcolour}').colour, 'red');
+        expect(text('$source\n{textcolor:}').colour, 'red');
+        expect(text('$source\n{textcolour}\n{textcolour}').colour, isNull);
+        expect(text('{textcolour}\n$source').colour, 'green');
+      });
+
+      test('leaves no trace when the default applies again', () {
+        final song = ChordPro.parseSong('{chordsize: 12}\n{chordsize}');
+        expect(song.formatting.isEmpty, isTrue);
+      });
+
+      test('changes only its own property', () {
+        final props = text('{textfont: a}\n{textsize: 9}\n{textfont}');
+        expect(props, const FormattingProps(size: '9'));
+      });
+    });
+
+    group('a font with a size', () {
+      FormattingProps chord(String source) =>
+          ChordPro.parseSong(source).formatting.forTarget('chord');
+
+      test('sets both', () {
+        expect(
+          chord('{chordfont: arial bold 10.5}'),
+          const FormattingProps(font: 'arial bold', size: '10.5'),
+        );
+        expect(chord('{chordfont: Font2}').font, 'Font2');
+        expect(chord('{chordfont: Font2}').size, isNull);
+      });
+
+      test('is reset as a whole', () {
+        expect(chord('{chordfont: sans 13}\n{chordfont}').isEmpty, isTrue);
+        expect(
+          chord('{chordsize: 9}\n{chordfont: sans 13}\n{chordfont}').size,
+          '9',
+        );
+      });
+    });
+
+    group('the chorus', () {
+      FormattingProps chorus(String source) =>
+          ChordPro.parseSong(source).formatting.forTarget('chorus');
+
+      test('follows the text', () {
+        expect(
+          chorus('{textfont: sans 13}\n{textcolour: blue}'),
+          const FormattingProps(font: 'sans', size: '13', colour: 'blue'),
+        );
+        expect(
+          chorus('{choruscolour: red}\n{textcolour: blue}').colour,
+          'blue',
+        );
+        expect(
+          chorus('{textcolour: blue}\n{choruscolour: red}').colour,
+          'red',
+        );
+        expect(
+          chorus('{choruscolour: red}\n{textcolour: blue}\n{textcolour}')
+              .colour,
+          'red',
+        );
+      });
+
+      test('does not change the text', () {
+        final song = ChordPro.parseSong('{choruscolour: red}');
+        expect(song.formatting.forTarget('text').isEmpty, isTrue);
+      });
+    });
+
     test('isEmpty when no formatting directives are declared', () {
       final song = ChordPro.parseSong('{title: Plain}');
       expect(song.formatting.isEmpty, isTrue);

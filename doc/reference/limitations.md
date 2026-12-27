@@ -6,7 +6,7 @@
 - `{tempo}`, `{year}` and `{capo}` take whole numbers only. Another value, such as `{tempo: 120.5}`, is reported and stays in `Song.directives`.
 - `copy` and `copyall` in a `{define}` are the name of the other chord. The parser has no list of known chords, so it neither copies the attributes nor reports an unknown name.
 - The parser does not know the instrument. It checks that `frets` and `fingers` of a `{define}` have the same number of positions, but not that this is the number of strings.
-- An empty formatting directive (`{chordcolour}`) does not go back to the previous value on `Song.formatting`.
+- `Song.formatting` holds the values at the end of the song. A colour that applies to a few lines only, `{textcolour: red}` … `{textcolour}`, is in `Song.directives` with its position.
 - A selector is not matched against metadata: `{comment-artist: …}` is active only when the caller passes `artist` in `selectors`.
 - A `{start_of_grid}` without a shape has no shape values on `Section.gridAttributes`; the shape of the preceding grid is not carried over.
 - `{pagetype}` lands in `Song.directives` only — no typed access.

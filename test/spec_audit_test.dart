@@ -1160,9 +1160,13 @@ void _formatting() {
         );
         expect(s.formatting.forTarget('chord').colour, 'red');
       },
-      skip: 'AUDIT: an empty formatting directive is ignored. '
-          'Recorded in doc/reference/limitations.md.',
     );
+
+    test('[§9.font-size] a font description sets font and size', () {
+      final s = ChordPro.parseSong('{chordfont: arial bold 14}');
+      expect(s.formatting.forTarget('chord').font, 'arial bold');
+      expect(s.formatting.forTarget('chord').size, '14');
+    });
 
     test('[§9.e] hex colour `#RRGGBB` accepted', () {
       expect(
