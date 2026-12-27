@@ -16,11 +16,11 @@ paths:
   decides what else to do with it, including selector-suppressed ones. Never
   `continue` past that append. Inside a text body (tab, abc, ly, svg,
   textblock, grille) only the matching `end_of_X` and a song boundary
-  (ADR 0010) are directives; every other line, brace-leading or not, is body
-  text. A grid runs its directives like a verse does (ADR 0012).
+  (ADR 0011) are directives; every other line, brace-leading or not, is body
+  text. A grid runs its directives like a verse does (ADR 0013).
 - Selector-suppressed content is flagged (`Section.isSelectorSuppressed`),
   never dropped. The assembler decides at the directive whether a selector
-  applies (ADR 0011); typed views reduce `visibleDirectives`.
+  applies (ADR 0012); typed views reduce `visibleDirectives`.
 - `finishSong()` flushes all per-song state. New per-song state must be reset
   there, or it leaks into the next `{new_song}`.
 - Each branch carries a comment citing the spec page

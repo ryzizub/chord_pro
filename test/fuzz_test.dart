@@ -73,6 +73,8 @@ const _fragments = <String>[
   '{image:',
   '{meta:',
   '{comment:',
+  '{:c:',
+  '{ : ci :',
   '{colb}',
   '{start_of_',
   '{end_of_',

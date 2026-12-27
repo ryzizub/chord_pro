@@ -61,8 +61,8 @@ enum CommentStyle {
 ///
 /// Structured lines carry parsed [tokens]; verbatim lines carry raw
 /// [verbatim] text, and in a grid also [grid]; comment lines carry a
-/// [comment] string and a [commentStyle]; image lines carry an [image]
-/// payload; layout-break and column lines carry a [layoutBreak] and a
+/// [comment] string, its [tokens] and a [commentStyle]; image lines carry an
+/// [image] payload; layout-break and column lines carry a [layoutBreak] and a
 /// [columns] count; lines of chord diagrams carry [chordDiagrams].
 class Line {
   /// Creates a structured line whose body is a list of [InlineToken]s.
@@ -97,8 +97,8 @@ class Line {
     required String this.comment,
     required CommentStyle this.commentStyle,
     required this.span,
+    this.tokens = const [],
   })  : kind = LineKind.comment,
-        tokens = const [],
         verbatim = null,
         image = null,
         layoutBreak = null,
@@ -161,7 +161,8 @@ class Line {
   /// Discriminator across line flavours.
   final LineKind kind;
 
-  /// Parsed tokens for a structured line.
+  /// Parsed tokens of a structured line, or of the text of a comment line.
+  /// Empty for the other kinds.
   final List<InlineToken> tokens;
 
   /// Raw text for a verbatim line, or `null` if not verbatim.
@@ -173,6 +174,8 @@ class Line {
   final GridLine? grid;
 
   /// Comment text (without the directive name), or `null` if not a comment.
+  ///
+  /// This is the whole text as written, `Intro [C]`. [tokens] has its parts.
   final String? comment;
 
   /// Comment style, or `null` if not a comment.

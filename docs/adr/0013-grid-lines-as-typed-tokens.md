@@ -1,4 +1,4 @@
-# 0012. Grid lines are typed tokens next to their text
+# 0013. Grid lines are typed tokens next to their text
 
 - Status: Accepted
 - Date: 2026-12-27
@@ -27,8 +27,7 @@ only (`Song.pm:622`, `Song.pm:642`). In a grid it runs directives
   `Line.verbatim` keeps the text, so code that prints grids goes on working.
 - `GridToken` and `GridCellPart` are sealed, so a `switch` over them is
   complete.
-- A name that is no chord stays in the cell as text with a `null` chord. It
-  is no diagnostic, as in a lyric line.
+- A name that is no chord stays in the cell as text with a `null` chord.
 - Directives in a grid work as they do in a verse.
 - `Section.gridShape` is the shape that applies. `Section.gridAttributes`
   stays as written.

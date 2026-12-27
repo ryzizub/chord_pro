@@ -36,19 +36,21 @@ String margin(List<InlineToken> tokens) => tokens
     )
     .join();
 
+/// The bar symbols of the page.
+const Map<String, GridBarKind> barKinds = {
+  '|': GridBarKind.single,
+  '||': GridBarKind.doubled,
+  '|.': GridBarKind.end,
+  '|:': GridBarKind.repeatStart,
+  ':|': GridBarKind.repeatEnd,
+  ':|:': GridBarKind.repeatEndStart,
+};
+
 void main() {
   // https://www.chordpro.org/chordpro/directives-env_grid/
   group('bar lines', () {
     test('every symbol of the page', () {
-      const kinds = {
-        '|': GridBarKind.single,
-        '||': GridBarKind.doubled,
-        '|.': GridBarKind.end,
-        '|:': GridBarKind.repeatStart,
-        ':|': GridBarKind.repeatEnd,
-        ':|:': GridBarKind.repeatEndStart,
-      };
-      kinds.forEach((symbol, kind) {
+      barKinds.forEach((symbol, kind) {
         final bar = parse('$symbol C |').tokens.first as GridBar;
         expect(bar.kind, kind, reason: symbol);
         expect(bar.text, symbol);
