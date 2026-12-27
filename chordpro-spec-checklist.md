@@ -52,6 +52,7 @@ Legend:
 - [x] File is a sequence of lines. A line is one of: lyrics-and-chords line, directive line, comment line, empty line. (intro, verbatim: "Lyrics-and-chords lines / Directive lines / Comment lines (starting with `#`) / Empty lines (permitted)")
 - [x] Recognised file extensions: `.cho`, `.crd`, `.chopro`, `.chord`, `.pro`. (intro)
 - [x] A file may contain multiple songs. Songs are delimited by `{new_song}` / `{ns}`. (intro, see §6.1)
+- [ ] A TAB character on input is a single space. (relnotes 5.989, verbatim: "Replace TAB characters by a single space on input"; `Song.pm:434`)
 
 ### 1.2 Encoding
 
@@ -80,7 +81,7 @@ Legend:
 - [x] `[*` … `]` is an annotation bracket. (intro: "textual remarks placed above the lyrics, just like chords"; cheat_sheet)
 - [x] `{` … `}` is a directive. (intro)
 - [x] Spec assumes a directive occupies its own line (intro: "Directive lines"). README marks mid-lyric `{…}` as a parser-specific lenience.
-- [x] Directive parser closes on first unescaped `}`. Attribute values cannot contain a literal `}`.
+- [ ] A directive line starts with `{` and ends with `}`, so the directive runs to the last `}` on its line and its value may contain a `}`. (intro, verbatim: "lines that start with `{` and end with `}`"; `Song.pm:770`)
 
 ### 1.8 Key/value semantics (key_value_pairs)
 
@@ -223,6 +224,7 @@ All metadata directives have an equivalent `{meta: name value}` form. (directive
 - [x] `name` must be a single word; underscores allowed. (directives-meta, verbatim: "name must be a single word but may include underscores")
 - [x] Repeating a `{meta: name v}` adds another value (multi-valued). (directives-meta, verbatim: "Multiple values can be set by multiple meta-directives")
 - [x] Custom names are free-form; lowercase single words advised. (directives-meta)
+- [ ] `metadata.autosplit` (default true): a value is split on `metadata.separator` (default `; `) into several values, so `{artist: A; B}` names two artists. `{title}` and `{subtitle}` are not split. (chordpro-configuration-generic; `Song.pm:2242`)
 - [x] `arranger` directive exists in addition to the cheat-sheet list. (directives-arranger, README confirms)
 
 | Directive | Short | Value | Notes / since |
@@ -236,7 +238,7 @@ All metadata directives have an equivalent `{meta: name value}` form. (directive
 | [x] `lyricist` | — | text | since 5.0 |
 | [x] `arranger` | — | text | multi-valued (directives-arranger) |
 | [x] `copyright` | — | text | since 5.0 |
-| [x] `album` | — | text | since 5.0 |
+| [ ] `album` | — | text | since 5.0; multi-valued (directives-album, verbatim: "Multiple albums can be specified using multiple directives") |
 | [x] `year` | — | text/number | since 5.0 |
 | [x] `key` | — | key string (e.g. `C`, `Am`, etc.) | since 5.0; multi-valued (each applies from its position onward, per directives-key); mode/Nashville/Roman not formalised |
 | [x] `time` | — | `n/m` time signature | since 5.0; multi-valued (each from its position onward) |
@@ -329,7 +331,7 @@ Multi-valued metadata invariants:
 - [x] `X` may contain letters, digits, underscores. (directives-env)
 - [x] Custom (unknown) environments must be treated as song lyrics. (directives-env, verbatim: "unknown (unhandled) environments should always be treated as part of the song lyrics")
 - [x] Optional label attribute: `label="text"` (preferred) or legacy bare value `{start_of_X: text}`. (directives-env, since 5.1 / 6.0; cheat_sheet: "Section labels available since version 6.0")
-- [x] Multi-line label via `\n`: `label="Verse 1\nAll"`. (directives-env)
+- [ ] Multi-line label via `\n`: `label="Verse 1\nAll"`. (directives-env)
 - [x] `{end_of_X}` must NOT carry a conditional selector even when `{start_of_X-sel}` does. (directives — Conditional, verbatim: "the section end must **not** include the selector")
 
 ### 6.2 Built-in environments
@@ -348,7 +350,7 @@ Multi-valued metadata invariants:
 - [x] `{chorus: Final}` — legacy bare-label form. (env_chorus)
 - [x] `{chorus label="Final"}` — attribute form. (6.060 release: "Allow `label="…"` for `{chorus}` and `{grid}`")
 - [x] `{chorus: label="Final"}` — colon + attribute form (README states all four spec forms must parse).
-- [x] `settings.choruslabels` (default `true`): when `false`, the label argument **replaces** the standard "Chorus" header text instead of labelling a recalled chorus section. (directives-chorus)
+- [ ] `settings.choruslabels` (default `true`): when `false`, the label argument **replaces** the standard "Chorus" header text instead of labelling a recalled chorus section. (directives-chorus)
 
 ### 6.4 `{start_of_grid}` body (env_grid)
 
@@ -358,6 +360,7 @@ Attributes:
 - [x] `shape="measuresxbeats"` (e.g. `"4x4"`).
 - [x] `shape` with margins: `"left+cells+right"` or `"left+measuresxbeats+right"` — either margin optional; default `"1+4x4+1"`.
 - [x] Legacy bare-shape form: `{start_of_grid: shape}` (no other attrs allowed in this form).
+- [ ] A grid without a shape takes the shape of the preceding grid; the first one without a shape takes `1+4x4+1`. (env_grid, verbatim: "If no shape is supplied to `start_of_grid` then the values from the preceding grid, if any, are used")
 - [x] `label="text"`.
 - [x] `cc` (chord-changes) attribute (since 6.070, experimental; chordchanges):
   - [x] `cc="Name"` — declares a named chord-change set scoped to the section.
@@ -395,7 +398,11 @@ Common rules:
 | [x] `start_of_ly`/`end_of_ly` | Body must start with a line beginning `%` or `\`. Lines before that are **body-prefix formatting instruction lines** — `scale=n` and `center` are body lines, not directive attributes. `\version` and `\header { tagline = ##f }` auto-prepended. | Directive attribute: `label` only. `{transpose}` does NOT cascade. |
 | [x] `start_of_svg`/`end_of_svg` | Body is valid SVG/XML. | Same image-style attrs. |
 | [x] `start_of_textblock`/`end_of_textblock` | Body is text formatted into a placeable image. | Since 6.050. See §6.6. |
-| [x] `start_of_grille`/`end_of_grille` | Experimental delegated environment (`Grille.pm`). Body is chord-grid notation; captured verbatim and processed by the delegate to produce a chord-grid image. | Experimental — present in the `%directives` dispatch table in the reference `Song.pm`. Spec: [directives-env_grille](https://www.chordpro.org/chordpro/directives-env_grille/). Maps to `SectionKind.grille`. |
+
+`start_of_grille` / `end_of_grille` is not part of the file format: chordpro.org
+has no page for it as of 6.111.1, and the reference has it disabled
+(`Song.pm:1625`). This parser's support for it is listed in
+`doc/reference/non-spec-extensions.md`.
 
 ### 6.6 Textblock attributes (since 6.050)
 
@@ -434,7 +441,7 @@ Verbatim from `chordpro-directives/`:
 
 - [x] Postfix syntax: `{name-sel: …}`.
 - [x] Negation: `{name-sel!: …}` (selector immediately followed by `!`, before the colon).
-- [x] Match order: instrument type → user name → metadata truthiness. Falsy = empty / `0` / `false` / `null`.
+- [ ] Match order: instrument type → user name → metadata truthiness. Falsy = empty / `0` / `false` / `null`.
 - [x] Matching is case-insensitive (README confirms; spec page does not contradict).
 - [x] Section start may be selected; section END must use the unselected form.
 - [x] Spec lists the rule once and applies it to ALL directives; in practice the parser must gate (at minimum): metadata, formatting, sections (start_of_*), comments, images, layout breaks, chord recalls (`{chorus}`), and chord definitions (`{define}`/`{chord}`).
@@ -506,7 +513,7 @@ Forms (env_chord):
 
 Rules:
 
-- [x] "similar to define but it only displays the chord immediately in the song where the directive occurs." (directives-chord, verbatim)
+- [ ] "similar to define but it only displays the chord immediately in the song where the directive occurs." (directives-chord, verbatim)
 - [x] Default not transposed/transcoded.
 - [x] `[name]` brackets enable transposition; when bracketed, no other attributes allowed.
 - [x] `{chord}` accepts the full `{define}` attribute set: `base-fret`, `frets`, `fingers`, `keys`, `copy`, `copyall`, `display`, `diagram`, `format`. (directives-chord, verbatim: "accepts all the same arguments as `{define}`")
@@ -531,6 +538,7 @@ Common shape: `{<name>: <value>}` with empty value `{<name>}` resetting. (props_
 
 Value rules:
 
+- [ ] Empty value `{<name>}` resets to the previous (or default) value. (props_text_legacy, verbatim: "back to the previous (or default) value")
 - [x] `*font` — one of: (a) a built-in font name, (b) a path to a TTF/OTF file, or (c) a description string `"family [style] [weight] [size]"` (e.g. `"arial bold 14"`). (chordpro-fonts)
 - [x] `*size` — number (`12`, `10.5`) or percentage (`120%`). (props_chord_legacy)
 - [x] `*colour` — known colour name OR `#RRGGBB`. (props_chord_legacy)
@@ -575,6 +583,7 @@ Forms:
 
 Attributes (cheat_sheet + directives-image):
 
+- [ ] Bare form `{image: "<filename>"}` names the file, like `src=`. (directives-image)
 - [x] `src=<filename>` — image file. PNG/JPG/GIF/ABC/SVG supported.
 - [x] `width=<pts|%>` — desired width.
 - [x] `height=<pts|%>` — desired height.
@@ -738,7 +747,7 @@ For audit reference — what was added when, so an implementation can decide whi
 - [x] The `colour` vs `color` synonym is not declared on the markup page; it is observable in implementations and confirmed by the README.
 - [x] Mode markers (`m` / `min` / `major`) on `{key}` values, and Nashville/Roman acceptance for `{key}`, are not stated on the directives-key page; the chord grammar shows root-form parity but the `{key}` page only shows `C`.
 - [x] `{pagetype}` value list is illustrative (`a4`, `letter`); implementations support more.
-- [x] Directive parser closes on the first unescaped `}`; therefore attribute values cannot embed literal `}`.
+- [ ] No page says what a `}` inside a directive value means. The introduction defines a directive line by its first and last character, so the value runs to the last `}` (see §1.7).
 - [x] The spec assumes a directive line; parsers that accept mid-lyric `{…}` are doing so as a non-spec extension.
 - [x] Backslash escapes within lyrics (`\[`, `\]`, `\{`, `\}`, `\\`) are not declared by the spec — README marks them as a non-spec leniency of this Dart parser.
 - [x] `{define}` page uses both `base-fret` (hyphen) and `base_fret` (underscore) interchangeably. Robust parsers should accept either spelling.
