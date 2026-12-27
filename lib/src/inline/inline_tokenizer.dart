@@ -1,4 +1,4 @@
-import 'package:chord_pro/src/chord/chord.dart';
+import 'package:chord_pro/src/chord/chord_text.dart';
 import 'package:chord_pro/src/directive/directive_parser.dart';
 import 'package:chord_pro/src/inline/inline_token.dart';
 import 'package:chord_pro/src/source/raw_line.dart';
@@ -14,6 +14,7 @@ import 'package:chord_pro/src/source/source_span.dart';
 ///    (Song.pm:941–948)
 ///  - `[]` (empty) → no token (zero-width placeholder)
 ///  - `{…}` embedded in the line → [InlineDirectiveToken]
+///  - `%{…}`, a metadata substitution → part of the [TextToken]
 ///  - everything else → [TextToken]
 ///
 /// Backslash escapes (`\[`, `\]`, `\{`, `\}`, `\\`) are honoured and
@@ -24,40 +25,67 @@ import 'package:chord_pro/src/source/source_span.dart';
 ///
 /// The returned list is unmodifiable: parsed lines are values, and
 /// mutating one in place would corrupt a shared `Line`.
-List<InlineToken> tokenizeInline(RawLine line, {bool notesMode = false}) {
+List<InlineToken> tokenizeInline(RawLine line, {bool notesMode = false}) =>
+    _tokenize(line, start: 0, notesMode: notesMode);
+
+/// Tokenizes the text of a comment, which stands in [line] from index [start]
+/// up to [end].
+///
+/// It has chords and annotations as a lyric line does (Song.pm:2001), but no
+/// inline directives.
+List<InlineToken> tokenizeComment(
+  RawLine line, {
+  int start = 0,
+  int? end,
+  bool notesMode = false,
+}) =>
+    _tokenize(
+      RawLine(number: line.number, text: line.text.substring(0, end)),
+      start: start,
+      notesMode: notesMode,
+      hasDirectives: false,
+    );
+
+List<InlineToken> _tokenize(
+  RawLine line, {
+  required int start,
+  required bool notesMode,
+  bool hasDirectives = true,
+}) {
   final text = line.text;
   final out = <InlineToken>[];
   final pending = _PendingText(line.number);
+  final substitutions = _substitutionsIn(text);
 
-  var i = 0;
+  _Markup? markupAt(int index) => switch (text.codeUnitAt(index)) {
+        0x5B => _bracketAt(line, index, notesMode: notesMode),
+        0x7B when hasDirectives => _directiveAt(line, index),
+        _ => null,
+      };
+
+  var i = start;
   while (i < text.length) {
-    final ch = text.codeUnitAt(i);
-
-    if (ch == 0x5C && i + 1 < text.length) {
+    if (text.codeUnitAt(i) == 0x5C && i + 1 < text.length) {
       // Backslash escape.
       pending.write(i, text.codeUnitAt(i + 1));
       i += 2;
       continue;
     }
 
-    if (ch != 0x5B && ch != 0x7B) {
-      pending.write(i, ch);
-      i++;
+    final markup = markupAt(i);
+    if (markup != null) {
+      pending.flushInto(out, i);
+      if (markup.token case final token?) out.add(token);
+      i = markup.end;
       continue;
     }
 
-    pending.flushInto(out, i);
-    final markup = ch == 0x5B
-        ? _bracketAt(line, i, notesMode: notesMode)
-        : _directiveAt(line, i);
-    if (markup == null) {
-      // Unterminated `[` or unparseable `{` — keep it as literal text.
-      pending.write(i, ch);
-      i++;
-      continue;
+    // Text, also an unterminated `[` or an unparseable `{`. A metadata
+    // substitution is text as a whole.
+    final end = substitutions[i] ?? i + 1;
+    for (; i < end; i++) {
+      pending.write(i, text.codeUnitAt(i));
     }
-    if (markup.token case final token?) out.add(token);
-    i = markup.end;
   }
 
   pending.flushInto(out, i);
@@ -136,11 +164,35 @@ InlineToken? _bracketToken(
     // (Song.pm:941–948).
     return AnnotationToken(text: inner, span: span);
   }
+  final chords = findChords(inner, notesMode: notesMode);
   return ChordToken(
     raw: inner,
-    chord: Chord.tryParse(inner, notesMode: notesMode),
+    chord: chords.length == 1 ? chords.single : null,
+    chords: List.unmodifiable(chords),
     span: span,
   );
+}
+
+/// The metadata substitutions `%{…}` in [text]: the index of each `%` with
+/// the index after its `}`. One may hold others: `%{title|by %{artist}}`.
+///
+/// Spec: <https://www.chordpro.org/chordpro/chordpro-configuration-format-strings/>
+Map<int, int> _substitutionsIn(String text) {
+  if (!text.contains('%{')) return const {};
+  final ends = <int, int>{};
+  final open = <int>[];
+  for (var i = 0; i < text.length; i++) {
+    switch (text.codeUnitAt(i)) {
+      case 0x5C:
+        i++;
+      case 0x7B:
+        open.add(i);
+      case 0x7D when open.isNotEmpty:
+        final start = open.removeLast() - 1;
+        if (start >= 0 && text[start] == '%') ends[start] = i + 1;
+    }
+  }
+  return ends;
 }
 
 /// Parses the inline `{…}` directive opening at [open], or returns `null`

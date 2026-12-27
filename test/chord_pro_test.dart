@@ -50,6 +50,23 @@ void main() {
     });
   });
 
+  group('preprocessors', () {
+    test('read a German song with the recipe of the chords page', () {
+      final song = ChordPro.parseSong(
+        '{key: B}\n{meta: key H}\n{key: [Hm]}\n{key: B-Dur}\n'
+        '[B]Ein [Hm7]Lied [F/B]in [E/H]B [Bes]und [Bb]H [Bridge]so [*B-Teil]zu',
+        preprocessors: [_fromGerman],
+      );
+      expect(song.metadata.keys, equals(['Bb', 'B', '[Bm]', 'Bb-Dur']));
+      final tokens = song.sections.single.lines.single.tokens;
+      expect(
+        [for (final chord in tokens.whereType<ChordToken>()) chord.raw],
+        equals(['Bb', 'Bm7', 'F/Bb', 'E/B', 'Bes', 'Bb', 'Bridge']),
+      );
+      expect(tokens.whereType<AnnotationToken>().single.text, 'B-Teil');
+    });
+  });
+
   group('ChordPro.parse', () {
     test('returns a single (empty) song for empty input', () {
       final result = ChordPro.parse('');
@@ -193,3 +210,15 @@ void main() {
     });
   });
 }
+
+/// The recipe of doc/features/chords.md, to be kept in step with it.
+String _fromGerman(String line) => line.replaceAllMapped(
+      RegExp(r'(\[|\{(?:meta[:\s]\s*)?key[:\s]\s*\[?)([^\]}]+)'),
+      (match) => match[1] == '[' && Chord.tryParse(match[2]!) == null
+          ? match[0]!
+          : match[1]! +
+              match[2]!.replaceAllMapped(
+                RegExp('(^|/)(?:H|B(?!es|[b♭#♯]))'),
+                (note) => '${note[1]}${note[0]!.endsWith('H') ? 'B' : 'Bb'}',
+              ),
+    );

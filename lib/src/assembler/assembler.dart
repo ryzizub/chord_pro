@@ -1,3 +1,4 @@
+import 'package:chord_pro/src/assembler/pitch_recorder.dart';
 import 'package:chord_pro/src/ast/diagrams_setting.dart';
 import 'package:chord_pro/src/ast/formatting.dart';
 import 'package:chord_pro/src/ast/line.dart';
@@ -6,12 +7,14 @@ import 'package:chord_pro/src/ast/section.dart';
 import 'package:chord_pro/src/ast/song.dart';
 import 'package:chord_pro/src/ast/titles_alignment.dart';
 import 'package:chord_pro/src/chord/chord_definition.dart';
+import 'package:chord_pro/src/chord/key_name.dart';
 import 'package:chord_pro/src/diagnostic/diagnostic.dart';
 import 'package:chord_pro/src/diagnostic/parse_result.dart';
 import 'package:chord_pro/src/directive/directive.dart';
 import 'package:chord_pro/src/directive/directive_parser.dart';
 import 'package:chord_pro/src/directive/image_directive.dart';
 import 'package:chord_pro/src/directive/kv_parser.dart';
+import 'package:chord_pro/src/inline/inline_token.dart';
 import 'package:chord_pro/src/inline/inline_tokenizer.dart';
 import 'package:chord_pro/src/source/preprocessor.dart';
 import 'package:chord_pro/src/source/raw_line.dart';
@@ -90,6 +93,11 @@ class _Assembler {
   List<Directive> directives = <Directive>[];
   List<Section> sections = <Section>[];
   List<ChordDefinition> chordDefs = <ChordDefinition>[];
+  PitchRecorder pitch = PitchRecorder();
+  // The brackets of the current song that were reported as no chord.
+  Set<String> unknownChords = <String>{};
+  // The line being added.
+  RawLine current = const RawLine(number: 1, text: '');
   _OpenSection? open;
   // Set when a `start_of_X-selector(!)` directive doesn't apply for the
   // current selector set: every line until the matching `end_of_X` is
@@ -115,6 +123,7 @@ class _Assembler {
 
   void addLine(RawLine line) {
     if (line.isFileComment) return;
+    current = line;
 
     final directive = parseDirectiveLine(line);
 
@@ -143,6 +152,24 @@ class _Assembler {
       );
     }
     open!.addLine(line);
+    _checkChords(open!.lastTokens);
+  }
+
+  /// Reports each bracket in [tokens] that is no chord (Song.pm:3071).
+  void _checkChords(List<InlineToken> tokens) {
+    for (final token in tokens.whereType<ChordToken>()) {
+      final text = token.raw;
+      if (token.chords.isNotEmpty || _expectedText.hasMatch(text)) continue;
+      if (!unknownChords.add(text)) continue;
+      diagnostics.add(
+        Diagnostic(
+          severity: DiagnosticSeverity.warning,
+          code: DiagnosticCode.unknownChord,
+          message: 'Unknown chord "$text". Write [*$text] for a text.',
+          span: token.span,
+        ),
+      );
+    }
   }
 
   /// Ends the file. A `{new_song}` with nothing after it starts no song, so
@@ -224,6 +251,7 @@ class _Assembler {
         tocSuppressed: pendingTocSuppressed,
         titlesAlignment: titlesAlignment,
         diagrams: diagrams,
+        pitchChanges: List.unmodifiable(pitch.changes),
       ),
     );
     pendingTocSuppressed = false;
@@ -232,6 +260,8 @@ class _Assembler {
     directives = <Directive>[];
     sections = <Section>[];
     chordDefs = <ChordDefinition>[];
+    pitch = PitchRecorder();
+    unknownChords = <String>{};
   }
 
   void _closeSuppressedAtEndOfSong() {
@@ -480,11 +510,9 @@ class _Assembler {
     if (commentStyle != null) {
       // A comment without text prints nothing (Song.pm:2007).
       if ((directive.value ?? '').isEmpty) return;
-      _looseSection(directive.span).addCommentLine(
-        text: directive.value!,
-        style: commentStyle,
-        span: directive.span,
-      );
+      final section = _looseSection(directive.span)
+        ..addCommentLine(directive, commentStyle, source: current);
+      _checkChords(section.lastTokens);
       return;
     }
 
@@ -516,7 +544,27 @@ class _Assembler {
 
     // Other directive — not a section boundary. It already landed in
     // `directives` in [_addDirective] for metadata reduction and
-    // round-tripping.
+    // round-tripping. `{key}`, `{capo}` and `{transpose}` also apply from
+    // where they stand (`directives-key/`, `directives-transpose/`), which
+    // the reduction cannot tell.
+    final item = name == 'meta' ? _expandMeta(directive) : directive;
+    if (item == null) return;
+    pitch.add(item);
+    if (item.name == 'key') _checkKey(item);
+  }
+
+  /// Reports a `{key}` that names no key (Song.pm:2261).
+  void _checkKey(Directive directive) {
+    final key = directive.value ?? '';
+    if (key.isEmpty || isKeyName(key)) return;
+    diagnostics.add(
+      Diagnostic(
+        severity: DiagnosticSeverity.warning,
+        code: DiagnosticCode.invalidKey,
+        message: '{key} expects the name of a key, got "$key".',
+        span: directive.span,
+      ),
+    );
   }
 
   void _addChordDefinition(Directive directive) {
@@ -921,12 +969,37 @@ class _OpenSection {
     }
   }
 
-  void addCommentLine({
-    required String text,
-    required CommentStyle style,
-    required SourceSpan span,
+  /// The tokens of the line that was added last.
+  List<InlineToken> get lastTokens => _lines.last.tokens;
+
+  /// Adds the comment [directive], which stands in the line [source].
+  void addCommentLine(
+    Directive directive,
+    CommentStyle style, {
+    required RawLine source,
   }) {
-    _lines.add(Line.comment(comment: text, commentStyle: style, span: span));
+    final text = directive.value ?? '';
+    // The value stands after the name, which may hold the same letters.
+    final head = _directiveHead.matchAsPrefix(
+      source.text,
+      directive.span.column,
+    );
+    final start = source.text.indexOf(text, head!.end);
+    _lines.add(
+      Line.comment(
+        comment: text,
+        commentStyle: style,
+        tokens: text.isEmpty
+            ? const []
+            : tokenizeComment(
+                source,
+                start: start,
+                end: start + text.length,
+                notesMode: notesMode,
+              ),
+        span: directive.span,
+      ),
+    );
   }
 
   void addImageLine({
@@ -1013,8 +1086,8 @@ Iterable<Directive> _metadataDirectives(
       if (!_isNonMetadata(d.name)) yield d;
       continue;
     }
-    final value = d.value;
-    if (value == null || value.isEmpty) {
+    final item = _expandMeta(d);
+    if (item == null) {
       diagnostics.add(
         Diagnostic(
           severity: DiagnosticSeverity.warning,
@@ -1025,28 +1098,27 @@ Iterable<Directive> _metadataDirectives(
       );
       continue;
     }
-    final space = _firstWhitespace(value);
-    final String key;
-    final String body;
-    if (space < 0) {
-      key = value;
-      body = '';
-    } else {
-      key = value.substring(0, space);
-      body = value.substring(space + 1).trimLeft();
-    }
-    // `value` is trimmed and non-empty here, so the key is never empty:
-    // `_firstWhitespace` can only return -1 (no whitespace at all) or an
-    // index past the first character.
-    yield Directive(
-      name: key.toLowerCase(),
-      selector: d.selector,
-      polarity: d.polarity,
-      value: body,
-      span: d.span,
-      fromMeta: true,
-    );
+    yield item;
   }
+}
+
+/// The directive `{key: value}` that `{meta: key value}` stands for, or
+/// `null` when [meta] is empty.
+Directive? _expandMeta(Directive meta) {
+  final value = meta.value;
+  if (value == null || value.isEmpty) return null;
+  final space = _firstWhitespace(value);
+  // `value` is trimmed and non-empty here, so the key is never empty:
+  // `_firstWhitespace` can only return -1 (no whitespace at all) or an
+  // index past the first character.
+  return Directive(
+    name: (space < 0 ? value : value.substring(0, space)).toLowerCase(),
+    selector: meta.selector,
+    polarity: meta.polarity,
+    value: space < 0 ? '' : value.substring(space + 1).trimLeft(),
+    span: meta.span,
+    fromMeta: true,
+  );
 }
 
 int _firstWhitespace(String s) {
@@ -1076,3 +1148,10 @@ String _applyPreprocessors(String source, List<Preprocessor> preprocessors) {
   }
   return result.toString();
 }
+
+/// The name and the selector of a directive after its `{`.
+final RegExp _directiveHead = RegExp(r'\s*[^:\s}]+');
+
+/// A bracket that is no chord on purpose: a rest (`n.c.`) or one with a
+/// metadata substitution in it (`%{key}`).
+final RegExp _expectedText = RegExp(r'^n\.?c\.?$|%\{', caseSensitive: false);
