@@ -61,6 +61,26 @@ void main() {
       expect(_chords(song.transposed(-12)), ['G']);
     });
 
+    test('leaves a bracketed word as written', () {
+      final song = ChordPro.parseSong('[Chorus]la [G]la [D.C.]la [Bis]');
+      expect(_chords(song.transposed(2)), ['Chorus', 'A', 'D.C.', 'Bis']);
+    });
+
+    test('moves the key of a song in a mode', () {
+      const keys = {
+        'D dorian': 'E dorian',
+        'Gmix': 'Amix',
+        'A minor': 'B minor',
+        'Es': 'F',
+        'free': 'free',
+        'Chorus': 'Chorus',
+      };
+      for (final MapEntry(:key, value: moved) in keys.entries) {
+        final song = ChordPro.parseSong('{key: $key}').transposed(2);
+        expect(song.metadata.key, equals(moved));
+      }
+    });
+
     test('keeps section attributes', () {
       final song = ChordPro.parseSong(
         '{start_of_grid: 4x4}\n| [C] |\n{end_of_grid}',

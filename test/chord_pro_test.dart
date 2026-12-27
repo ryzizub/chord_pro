@@ -50,6 +50,35 @@ void main() {
     });
   });
 
+  group('preprocessors', () {
+    test('read a German song with the recipe of the chords page', () {
+      // Keep in step with doc/features/chords.md.
+      String fromGerman(String line) => line.replaceAllMapped(
+            RegExp(r'(\[|\{key:\s*)([^\]}]+)'),
+            (match) => Chord.tryParse(match[2]!) == null
+                ? match[0]!
+                : match[1]! +
+                    match[2]!.replaceAllMapped(
+                      RegExp('(^|/)(?:H|B(?!es|[b♭#♯]))'),
+                      (note) =>
+                          '${note[1]}${note[0]!.endsWith('H') ? 'B' : 'Bb'}',
+                    ),
+          );
+      final song = ChordPro.parseSong(
+        '{key: B}\n'
+        '[B]Ein [Hm7]Lied [F/B]in [E/H]B [Bes]und [Bb]H [Bridge]so [*B-Teil]zu',
+        preprocessors: [fromGerman],
+      );
+      expect(song.metadata.key, equals('Bb'));
+      final tokens = song.sections.single.lines.single.tokens;
+      expect(
+        [for (final chord in tokens.whereType<ChordToken>()) chord.raw],
+        equals(['Bb', 'Bm7', 'F/Bb', 'E/B', 'Bes', 'Bb', 'Bridge']),
+      );
+      expect(tokens.whereType<AnnotationToken>().single.text, 'B-Teil');
+    });
+  });
+
   group('ChordPro.parse', () {
     test('returns a single (empty) song for empty input', () {
       final result = ChordPro.parse('');

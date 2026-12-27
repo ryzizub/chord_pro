@@ -12,6 +12,8 @@ final upTwo = ChordPro.parseSong(source).transposed(2);
 final inFlats = song.transposed(0, accidentals: AccidentalPreference.flats);
 ```
 
+A bracket that is no chord, such as `[Chorus]` or `[D.C.]`, stays as written.
+
 Nashville and Roman chords already abstract over key, so they pass through unchanged. Chords inside verbatim bodies — `tab`, `grid`, `abc` and the other delegated environments — are not transposed; see [known limitations](../reference/limitations.md).
 
 Activate conditional directives like `{title-guitar: …}` / `{title-guitar!: …}` by passing a selector set:

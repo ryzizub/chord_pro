@@ -335,14 +335,18 @@ void _chordSyntax() {
     expect(tokens, isNotEmpty);
   });
 
-  test(
-      '[§2.11] strict mode surfaces unknown extensions '
-      'while staying parseable', () {
-    // `tryParse` is intentionally forgiving; unrecognised tail tokens
-    // land in `extension` rather than failing the whole chord.
-    final c = Chord.tryParse('Cwidget');
-    expect(c, isNotNull);
-    expect(c!.extension, 'widget');
+  test('[§2.11] a known extension is a chord, any other word is not', () {
+    // In strict mode, "enabled by default, chord names are only recognized
+    // if they consist of a root note, an optional qualifier, an optional
+    // extension, which must be one of the extension names built-in, and an
+    // optional bass" (chordpro-chords). `[Coda]` is the example of the page
+    // for a name that only the relaxed mode takes.
+    for (final name in ['C7sus4', 'Cm7b5', 'C13#11', 'Bes7', 'C^9', 'C7alt']) {
+      expect(Chord.tryParse(name), isNotNull, reason: name);
+    }
+    for (final name in ['Coda', 'Alpha', 'Cwidget']) {
+      expect(Chord.tryParse(name), isNull, reason: name);
+    }
   });
 
   test('[§2.12a] Pango markup may wrap a chord name', () {
