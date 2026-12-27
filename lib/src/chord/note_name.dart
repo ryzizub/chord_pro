@@ -13,7 +13,7 @@ enum AccidentalPreference {
 /// reference implementation) this reads the white keys that are written with
 /// an accidental (`Cb`, `E#`), double accidentals (`F##`) and the German `H`.
 class NoteName {
-  const NoteName._(this.letter, this._alteration, this.length);
+  const NoteName._(this.letter, this.alteration, this.length);
 
   /// The name of the pitch [semitone] that is written on [letter].
   factory NoteName.onLetter(int letter, int semitone) {
@@ -74,17 +74,18 @@ class NoteName {
   /// Position of the letter in `CDEFGAB`, from 0 to 6.
   final int letter;
 
-  final int _alteration;
+  /// Semitones that the accidental adds, from -2 for a double flat to 2.
+  final int alteration;
 
   /// How many characters of the text the name takes.
   final int length;
 
   /// Pitch in semitones above C, from 0 to 11.
-  int get semitone => (_naturals[letter] + _alteration) % 12;
+  int get semitone => (_naturals[letter] + alteration) % 12;
 
   /// The name with `#` and `b`, whatever it was read from.
   String get name =>
-      _letters[letter] + (_alteration < 0 ? 'b' : '#') * _alteration.abs();
+      _letters[letter] + (alteration < 0 ? 'b' : '#') * alteration.abs();
 }
 
 const String _letters = 'CDEFGAB';

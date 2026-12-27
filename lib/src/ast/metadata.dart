@@ -33,15 +33,12 @@ class Metadata {
     this.other = const {},
   });
 
-  // Copies [source] with [keys] and [transpose] replaced. A generative
+  // Copies [source] with [keys] replaced. A generative
   // constructor must initialize every final field or the library fails
   // to compile, so a new field cannot be silently dropped from copies.
   // Reached from outside this library through [MetadataCopy].
-  Metadata._copy(
-    Metadata source, {
-    required this.keys,
-    required this.transpose,
-  })  : titles = source.titles,
+  Metadata._copy(Metadata source, {required this.keys})
+      : titles = source.titles,
         sortTitles = source.sortTitles,
         subtitles = source.subtitles,
         artists = source.artists,
@@ -56,6 +53,7 @@ class Metadata {
         tempos = source.tempos,
         duration = source.duration,
         capo = source.capo,
+        transpose = source.transpose,
         transposeQualifier = source.transposeQualifier,
         columns = source.columns,
         tags = source.tags,
@@ -240,13 +238,9 @@ class Metadata {
 /// Internal copy helper for [Metadata]; deliberately not exported from
 /// the public barrel.
 extension MetadataCopy on Metadata {
-  /// Returns a copy of this [Metadata] with [keys] and/or [transpose]
-  /// replaced; omitted arguments keep their current value.
-  Metadata copyWith({List<String>? keys, int? transpose}) => Metadata._copy(
-        this,
-        keys: keys ?? this.keys,
-        transpose: transpose ?? this.transpose,
-      );
+  /// Returns a copy of this [Metadata] with [keys] replaced.
+  Metadata copyWith({required List<String> keys}) =>
+      Metadata._copy(this, keys: keys);
 }
 
 /// Known metadata directive names plus their short-form aliases.

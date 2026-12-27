@@ -323,6 +323,9 @@ void main() {
       expect(transposeRoot('C', 10, forceCommonKeys: true), 'Bb');
       // A root that is already easy is left alone.
       expect(transposeRoot('C', 2, forceCommonKeys: true), 'D');
+      // So is one that does not move, unless it is awkward.
+      expect(transposeRoot('Es', 0, forceCommonKeys: true), 'Es');
+      expect(transposeRoot('Dis', 0, forceCommonKeys: true), 'Eb');
     });
   });
 
@@ -380,7 +383,7 @@ void main() {
         'Bes7': 'C7',
         'C/Es': 'D/F',
         'Esm7': 'Fm7',
-        'Fis/Ais': 'G#/C',
+        'Fis/Ais': 'G#/B#',
         'Asus4': 'Bsus4',
         'Esus4': 'F#sus4',
       };

@@ -54,6 +54,20 @@ void main() {
       );
     });
 
+    test('takes back a {transpose: 0} like any other', () {
+      final song = ChordPro.parseSong('''
+{key: Bm}
+{transpose: 2f}
+{transpose: -3}
+{transpose: 0}
+{transpose}
+[Bm]la
+''');
+      final pitch = song.pitchAt(song.sections.single.lines.single.span);
+      expect(pitch.transposition, equals(-1));
+      expect(pitch.printedKey, equals('Bbm'));
+    });
+
     test('tells the printed and the sounding key with a capo', () {
       // The example of Keys_And_Transpositions.
       final song = ChordPro.parseSong(

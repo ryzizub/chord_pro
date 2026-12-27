@@ -50,9 +50,9 @@ bool _joins(String root, String quality) {
       (root.length == 1 || quality.startsWith(root[root.length - 1]));
 }
 
-/// Every shift within an octave in both spellings.
-final List<(int, AccidentalPreference)> _shifts = [
-  for (final accidentals in AccidentalPreference.values)
+/// Every shift within an octave, named by direction and in both spellings.
+final List<(int, AccidentalPreference?)> _shifts = [
+  for (final accidentals in [null, ...AccidentalPreference.values])
     for (var shift = -11; shift <= 11; shift++) (shift, accidentals),
 ];
 
@@ -77,17 +77,25 @@ List<String> _wrongPitches(
   Iterable<String> names, {
   required int before,
   required int? Function(String name) pitchOf,
+  String? key,
 }) =>
     [
       for (final name in names)
         for (final (shift, accidentals) in _shifts)
-          if (_moved(name, shift, accidentals) case final moved
+          if (_moved(name, shift, accidentals, key) case final moved
               when moved == null || pitchOf(moved) != (before + shift) % 12)
-            '$name $shift ${accidentals.name}: $moved',
+            '$name $shift ${accidentals?.name} in $key: $moved',
     ];
 
-String? _moved(String name, int shift, AccidentalPreference accidentals) =>
-    Chord.tryParse(name)?.transpose(shift, accidentals: accidentals).raw;
+String? _moved(
+  String name,
+  int shift,
+  AccidentalPreference? accidentals,
+  String? key,
+) =>
+    Chord.tryParse(name)
+        ?.transpose(shift, accidentals: accidentals, key: key)
+        .raw;
 
 /// The chords [names] that do not read back as the same chord after a shift.
 List<String> _changedByReading(Iterable<String> names) => [
@@ -110,6 +118,59 @@ List<String> _wrongRoots() => [
               pitchOf: (name) => _rootPitch(name, quality),
             ),
     ];
+
+/// A major and a minor key on every note with at most one accidental.
+final List<String> _keys = [
+  for (final letter in _letters.keys)
+    for (final accidental in ['', '#', 'b']) ...[
+      '$letter$accidental',
+      '$letter${accidental}m',
+    ],
+];
+
+/// Every root, plain and diminished, in every key.
+List<String> _wrongRootsInKeys() => [
+      for (final key in _keys)
+        for (final MapEntry(key: root, value: pitch) in _pitches.entries)
+          for (final quality in ['', 'dim'])
+            ..._wrongPitches(
+              ['$root$quality'],
+              before: pitch,
+              pitchOf: (name) => _rootPitch(name, quality),
+              key: key,
+            ),
+    ];
+
+/// Every bass in every key, alone and under a chord.
+List<String> _wrongBassesInKeys() => [
+      for (final key in _keys)
+        for (final MapEntry(key: bass, value: pitch) in _pitches.entries)
+          ..._wrongPitches(
+            ['/$bass', 'C/$bass', 'Ebm/$bass', 'F#+/$bass'],
+            before: pitch,
+            pitchOf: _bassPitch,
+            key: key,
+          ),
+    ];
+
+/// The names that do not have their old pitch after a shift there and back.
+List<String> _lostOnTheWayBack(String? key) => [
+      for (final MapEntry(key: name, value: pitch) in _pitches.entries)
+        for (final (shift, accidentals) in _shifts)
+          if (_thereAndBack(name, shift, accidentals, key) case final back
+              when _pitches[back] != pitch)
+            '$name $shift in $key: $back',
+    ];
+
+String? _thereAndBack(
+  String name,
+  int shift,
+  AccidentalPreference? accidentals,
+  String? key,
+) {
+  final there = _moved(name, shift, accidentals, key);
+  return there == null ? null : _moved(there, -shift, accidentals, null);
+}
 
 /// Every bass under every root, and without one.
 List<String> _wrongBasses() => [
@@ -141,6 +202,17 @@ void main() {
 
     test('moves every bass to the right pitch', () {
       expect(_wrongBasses(), isEmpty);
+    });
+
+    test('moves every root and bass to the right pitch in every key', () {
+      expect(_wrongRootsInKeys(), isEmpty);
+      expect(_wrongBassesInKeys(), isEmpty);
+    });
+
+    test('returns to the pitch that it came from', () {
+      expect(_lostOnTheWayBack(null), isEmpty);
+      expect(_lostOnTheWayBack('C'), isEmpty);
+      expect(_lostOnTheWayBack('Ebm'), isEmpty);
     });
 
     test('gives a name that reads back as the same chord', () {

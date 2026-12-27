@@ -43,8 +43,8 @@ chord.bass?.root; // B
 ```dart
 /// Turns the German B and H into Bb and B.
 String fromGerman(String line) => line.replaceAllMapped(
-      RegExp(r'(\[|\{key:\s*)([^\]}]+)'),
-      (match) => Chord.tryParse(match[2]!) == null
+      RegExp(r'(\[|\{(?:meta[:\s]\s*)?key[:\s]\s*\[?)([^\]}]+)'),
+      (match) => match[1] == '[' && Chord.tryParse(match[2]!) == null
           ? match[0]!
           : match[1]! +
               match[2]!.replaceAllMapped(

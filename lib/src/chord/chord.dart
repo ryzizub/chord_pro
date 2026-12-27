@@ -1,4 +1,5 @@
 import 'package:chord_pro/src/chord/note_name.dart';
+import 'package:chord_pro/src/chord/spelling.dart';
 
 /// Which chord notation system a [Chord] is expressed in.
 enum ChordSystem {
@@ -123,39 +124,53 @@ class Chord {
 
   /// Transposes the chord by [semitones].
   ///
-  /// Letter chords are remapped through the chromatic scale; chords in
-  /// other systems are returned unchanged because Nashville and Roman
-  /// notation already abstract over key. Returns `this` when the root
-  /// is unrecognised. A rootless chord moves by its bass.
+  /// Chords in other systems than letters are returned unchanged because
+  /// Nashville and Roman notation already abstract over key. So is a chord
+  /// whose root is unrecognised, and any chord when [semitones] is 0 and no
+  /// other argument asks for a new name. A rootless chord moves by its bass.
+  ///
+  /// The new names are those that a musician expects in the new key, when
+  /// [key] says in which one the chord stands: `Eb` in `C` is `Bb` in G.
+  /// Without a [key], or with one that cannot be read, they have sharps when
+  /// [semitones] is positive and flats when it is negative. A bass is named
+  /// from its chord: `Ab/C` is `A/C#`, not `A/Db`.
+  ///
+  /// With [accidentals] every root and bass is written in sharps or in flats.
+  ///
+  /// When [forceCommonKeys] is `true` (mirrors the `keys.force-common`
+  /// ChordPro configuration option), a [key] that has more than six
+  /// accidentals after the move is replaced by its common name, and the chord
+  /// follows it: `G` in `C` up three semitones is `Bb` in E flat, also when
+  /// [accidentals] asks for sharps. It does nothing without a [key].
   ///
   /// The new name is written with `#` and `b`, whatever the old one used. An
   /// altered degree that would read as a part of the new root is put in
   /// parentheses: `Bbb5` up two semitones is `C(b5)`.
   ///
-  /// When [forceCommonKeys] is `true` (mirrors the `keys.force-common`
-  /// ChordPro configuration option), roots that result in key signatures
-  /// with more than 5 accidentals are substituted with their enharmonic
-  /// equivalents: `C#`→`Db`, `D#`→`Eb`, `G#`→`Ab`, `A#`→`Bb`.
+  /// Spec: <https://www.chordpro.org/chordpro/keys_and_transpositions/>
   Chord transpose(
     int semitones, {
-    AccidentalPreference accidentals = AccidentalPreference.sharps,
+    AccidentalPreference? accidentals,
     bool forceCommonKeys = false,
+    String? key,
   }) {
     if (system != ChordSystem.letter) return this;
-    final newRoot = isRootless
-        ? root
-        : transposeRoot(
-            root,
-            semitones,
-            accidentals: accidentals,
-            forceCommonKeys: forceCommonKeys,
-          );
-    if (newRoot == null) return this;
-    final newBass = bass?.transpose(
+    final spelling = Spelling(
       semitones,
+      key: key,
       accidentals: accidentals,
       forceCommonKeys: forceCommonKeys,
     );
+    return spelling.isUnchanged ? this : _respelled(spelling);
+  }
+
+  Chord _respelled(Spelling spelling) {
+    final note = _noteOf(root);
+    if (note == null && !isRootless) return this;
+    final newNote =
+        note == null ? null : spelling.root(note, isDiminished: _isDiminished);
+    final newRoot = newNote == null ? '' : _inCaseOf(root, newNote);
+    final newBass = _respelledBass(spelling, note, newNote);
     final name = '$root${quality ?? ''}${extension ?? ''}';
     // A bass that did not parse is not on [bass]; carry the `/…` part of
     // [raw] over verbatim so transposition does not drop it.
@@ -175,6 +190,33 @@ class Chord {
       raw: '$newRoot${quality ?? ''}${newExtension ?? ''}$bassPart',
     );
   }
+
+  Chord? _respelledBass(Spelling spelling, NoteName? root, NoteName? newRoot) {
+    final bass = this.bass;
+    final note = bass == null ? null : _noteOf(bass.raw);
+    // A bass that is a chord of its own (`D/Am7`) has a root to name.
+    if (bass == null || note == null) return bass?._respelled(spelling);
+    final newNote = root == null || newRoot == null
+        ? spelling.loneBass(note)
+        : spelling.bass(
+            note,
+            root: root,
+            newRoot: newRoot,
+            isAugmented: _isAugmented,
+          );
+    final name = _inCaseOf(bass.raw, newNote);
+    return Chord(system: bass.system, root: name, raw: name);
+  }
+
+  bool get _isDiminished =>
+      const {'dim', '0', '°', 'o', 'h', 'ø'}.contains(quality) ||
+      const {'m', 'mi', 'min', 'minor', '-'}.contains(quality) &&
+          (extension ?? '').startsWith(_flatFifth);
+
+  bool get _isAugmented =>
+      quality == 'aug' ||
+      quality == '+' ||
+      (extension ?? '').contains(_sharpFifth);
 
   @override
   bool operator ==(Object other) =>
@@ -202,24 +244,43 @@ class Chord {
 /// (`Cis`, `Es`, `Bes`) and German `H` (= B natural) are accepted on input.
 /// The result is written with `#` or `b`, and in lower case when [root] is.
 ///
+/// Without [accidentals] it has a sharp when [semitones] is positive and a
+/// flat when it is negative, and a [root] that does not move stays as it is.
+///
 /// When [forceCommonKeys] is `true`, roots that produce key signatures
 /// with more than 5 accidentals are replaced with their enharmonic
 /// equivalents (`C#`→`Db`, `D#`→`Eb`, `G#`→`Ab`, `A#`→`Bb`).
 String? transposeRoot(
   String root,
   int semitones, {
-  AccidentalPreference accidentals = AccidentalPreference.sharps,
+  AccidentalPreference? accidentals,
   bool forceCommonKeys = false,
 }) {
-  final note = NoteName.readFrom(root, allowLowerCase: true);
-  if (note == null || note.length != root.length) return null;
-  final spelled =
-      NoteName.fromSemitone(note.semitone + semitones, accidentals).name;
-  final result =
-      forceCommonKeys ? _forceCommonKeys[spelled] ?? spelled : spelled;
-  final isLowerCase = root[0] != root[0].toUpperCase();
-  return isLowerCase ? result.toLowerCase() : result;
+  final note = _noteOf(root);
+  if (note == null) return null;
+  final spelling = Spelling(semitones, accidentals: accidentals);
+  final isUnchanged = spelling.isUnchanged;
+  final moved = isUnchanged ? note.name : spelling.loneBass(note).name;
+  final name = (forceCommonKeys ? _forceCommonKeys[moved] : null) ??
+      (isUnchanged ? root : moved);
+  return root[0] == root[0].toUpperCase() ? name : name.toLowerCase();
 }
+
+/// The note that [text] names from start to end, or `null`.
+NoteName? _noteOf(String text) {
+  final note = NoteName.readFrom(text, allowLowerCase: true);
+  return note?.length == text.length ? note : null;
+}
+
+/// The name of [note], in lower case when [before] is.
+String _inCaseOf(String before, NoteName note) =>
+    before[0] == before[0].toUpperCase() ? note.name : note.name.toLowerCase();
+
+/// `7b5`, `(b5)`, `7-5`: what makes a minor chord half-diminished.
+final RegExp _flatFifth = RegExp(r'7?\(?[b♭-]5');
+
+/// `7#5`, `(+5)`, `7+`: what makes a chord augmented.
+final RegExp _sharpFifth = RegExp(r'[#♯+]5|\+$');
 
 /// Enharmonic substitutions applied when `forceCommonKeys=true`.
 ///
@@ -244,8 +305,7 @@ Chord? _rootless(Chord bass, String raw) =>
 
 /// Parses the part after the `/`: a note in either case, or a chord.
 Chord? _parseBass(String text, {required bool notesMode}) {
-  final note = NoteName.readFrom(text, allowLowerCase: true);
-  if (note != null && note.length == text.length) {
+  if (_noteOf(text) != null) {
     return Chord(system: ChordSystem.letter, root: text, raw: text);
   }
   return _parseSimple(text, notesMode: notesMode);

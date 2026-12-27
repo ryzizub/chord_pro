@@ -77,6 +77,27 @@ void main() {
       expect(result.songs.first.metadata.capo, isNull);
     });
 
+    test('a {key} that names no key', () {
+      // Song.pm:2261 reports these and ignores the directive.
+      for (final key in ['am', 'es', '1', 'IV', 'Chorus', 'C/x']) {
+        expect(_codes('{key: $key}'), [DiagnosticCode.invalidKey], reason: key);
+        expect(_codes('{meta: key $key}'), [DiagnosticCode.invalidKey]);
+      }
+      final diagnostic =
+          ChordPro.parse('{title: x}\n{key: am}').diagnostics.single;
+      expect(diagnostic.message, contains('"am"'));
+      expect(diagnostic.span.line, 2);
+    });
+
+    test('a {key} that can be read', () {
+      const keys = ['C', 'F#m', '[G]', 'Bes', 'Es-Dur', 'D dorian', 'C/Am', ''];
+      for (final key in keys) {
+        expect(_codes('{key: $key}'), isEmpty, reason: key);
+      }
+      // A key for another selector is not in this song.
+      expect(_codes('{key-guitar: x}'), isEmpty);
+    });
+
     test('a chorus recall inside an open section', () {
       expect(
         _codes('{start_of_verse}\n[C]a\n{chorus}\n[G]b\n{end_of_verse}'),
