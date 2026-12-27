@@ -12,15 +12,6 @@ enum ChordSystem {
   roman,
 }
 
-/// How to spell a chromatic root note when transposing.
-enum AccidentalPreference {
-  /// Spell with sharps (`C#`, `D#`, `F#`, `G#`, `A#`).
-  sharps,
-
-  /// Spell with flats (`Db`, `Eb`, `Gb`, `Ab`, `Bb`).
-  flats,
-}
-
 /// A parsed chord.
 ///
 /// [tryParse] reads one from its name; [raw] is that name as written.
@@ -222,12 +213,8 @@ String? transposeRoot(
 }) {
   final note = NoteName.readFrom(root, allowLowerCase: true);
   if (note == null || note.length != root.length) return null;
-  // Dart's `%` always yields a non-negative result for a positive
-  // modulus, so this is already in 0..11 for negative [semitones] too.
-  final shifted = (note.semitone + semitones) % 12;
-  final spelled = accidentals == AccidentalPreference.flats
-      ? _semitoneToFlat[shifted]
-      : _semitoneToSharp[shifted];
+  final spelled =
+      NoteName.fromSemitone(note.semitone + semitones, accidentals).name;
   final result =
       forceCommonKeys ? _forceCommonKeys[spelled] ?? spelled : spelled;
   final isLowerCase = root[0] != root[0].toUpperCase();
@@ -246,16 +233,6 @@ const Map<String, String> _forceCommonKeys = {
   'G#': 'Ab', // 8♯ → 4♭
   'A#': 'Bb', // 10♯ → 2♭
 };
-
-const List<String> _semitoneToSharp = [
-  'C', 'C#', 'D', 'D#', 'E', 'F', // 0..5
-  'F#', 'G', 'G#', 'A', 'A#', 'B', // 6..11
-];
-
-const List<String> _semitoneToFlat = [
-  'C', 'Db', 'D', 'Eb', 'E', 'F', // 0..5
-  'Gb', 'G', 'Ab', 'A', 'Bb', 'B', // 6..11
-];
 
 bool _isLetter(Chord chord) => chord.system == ChordSystem.letter;
 

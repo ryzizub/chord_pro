@@ -9,6 +9,7 @@
 - **`tocSuppressed`** — `true` when `{ns toc=no}` requested the song be omitted from the table of contents.
 - **`titlesAlignment`** — typed `{titles}` alignment hint.
 - **`diagrams`** — typed `{diagrams}` (or `{g}`) setting (`enabled` flag plus position enum).
+- **`pitchAt(span)`** — the key, capo and transposition in effect at a line; **`pitchChanges`** lists every place where one of them changes.
 - **`transposed(semitones, {forceCommonKeys})`** — returns a copy with every chord shifted. Set `forceCommonKeys: true` to substitute enharmonic equivalents and keep ≤5 accidentals (`keys.force-common`).
 
 See also: [parsing](parsing.md), [transposing and selectors](transposing.md), [parser options](options.md).

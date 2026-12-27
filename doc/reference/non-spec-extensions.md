@@ -22,5 +22,7 @@ The parser is more lenient than the published spec in a few places. Each extensi
 Checked against ChordPro 6.111.1.
 
 - **Words are never transposed.** The reference reads `[Chorus]` as no chord, but transposes it to `[Dhorus]` all the same, because it accepts any extension while it transposes. Here a word stays as written.
+- **`{capo: 0}`** takes the capo off from that line on. The reference ignores it.
+- **Minor keys are named after their relative major key:** `C#m`, `D#m`, `F#m`, `G#m` and `Bbm`. The reference writes `Dbm`, `D#m`, `Gbm`, `G#m` and `A#m`, three of which have more than six accidentals.
 - **`[C/x]`** keeps its slash part and moves to `[D/x]`. The reference does the same only while it transposes.
 - **An altered degree never joins the root.** `Bbb5` up two semitones is `C(b5)`. The reference gives `Cb5`, which reads as C flat with a fifth.

@@ -1,3 +1,4 @@
+import 'package:chord_pro/src/assembler/pitch_recorder.dart';
 import 'package:chord_pro/src/ast/diagrams_setting.dart';
 import 'package:chord_pro/src/ast/formatting.dart';
 import 'package:chord_pro/src/ast/line.dart';
@@ -89,6 +90,7 @@ class _Assembler {
   List<Directive> directives = <Directive>[];
   List<Section> sections = <Section>[];
   List<ChordDefinition> chordDefs = <ChordDefinition>[];
+  PitchRecorder pitch = PitchRecorder();
   _OpenSection? open;
   // Set when a `start_of_X-selector(!)` directive doesn't apply for the
   // current selector set: every line until the matching `end_of_X` is
@@ -185,6 +187,7 @@ class _Assembler {
         tocSuppressed: songs.isNotEmpty && pendingTocSuppressed,
         titlesAlignment: titlesAlignment,
         diagrams: diagrams,
+        pitchChanges: List.unmodifiable(pitch.changes),
       ),
     );
     pendingTocSuppressed = false;
@@ -194,6 +197,7 @@ class _Assembler {
     directives = <Directive>[];
     sections = <Section>[];
     chordDefs = <ChordDefinition>[];
+    pitch = PitchRecorder();
   }
 
   void _closeSuppressedAtEndOfSong() {
@@ -486,7 +490,11 @@ class _Assembler {
 
     // Other directive — not a section boundary. It already landed in
     // `directives` in [_addDirective] for metadata reduction and
-    // round-tripping.
+    // round-tripping. `{key}`, `{capo}` and `{transpose}` also apply from
+    // where they stand (`directives-key/`, `directives-transpose/`), which
+    // the reduction cannot tell.
+    final item = name == 'meta' ? _expandMeta(directive) : directive;
+    if (item != null) pitch.add(item);
   }
 
   void _addChordDefinition(Directive directive) {
@@ -965,8 +973,8 @@ Iterable<Directive> _metadataDirectives(
       if (!_isNonMetadata(d.name)) yield d;
       continue;
     }
-    final value = d.value;
-    if (value == null || value.isEmpty) {
+    final item = _expandMeta(d);
+    if (item == null) {
       diagnostics.add(
         Diagnostic(
           severity: DiagnosticSeverity.warning,
@@ -977,28 +985,27 @@ Iterable<Directive> _metadataDirectives(
       );
       continue;
     }
-    final space = _firstWhitespace(value);
-    final String key;
-    final String body;
-    if (space < 0) {
-      key = value;
-      body = '';
-    } else {
-      key = value.substring(0, space);
-      body = value.substring(space + 1).trimLeft();
-    }
-    // `value` is trimmed and non-empty here, so the key is never empty:
-    // `_firstWhitespace` can only return -1 (no whitespace at all) or an
-    // index past the first character.
-    yield Directive(
-      name: key.toLowerCase(),
-      selector: d.selector,
-      polarity: d.polarity,
-      value: body,
-      span: d.span,
-      fromMeta: true,
-    );
+    yield item;
   }
+}
+
+/// The directive `{key: value}` that `{meta: key value}` stands for, or
+/// `null` when [meta] is empty.
+Directive? _expandMeta(Directive meta) {
+  final value = meta.value;
+  if (value == null || value.isEmpty) return null;
+  final space = _firstWhitespace(value);
+  // `value` is trimmed and non-empty here, so the key is never empty:
+  // `_firstWhitespace` can only return -1 (no whitespace at all) or an
+  // index past the first character.
+  return Directive(
+    name: (space < 0 ? value : value.substring(0, space)).toLowerCase(),
+    selector: meta.selector,
+    polarity: meta.polarity,
+    value: space < 0 ? '' : value.substring(space + 1).trimLeft(),
+    span: meta.span,
+    fromMeta: true,
+  );
 }
 
 int _firstWhitespace(String s) {

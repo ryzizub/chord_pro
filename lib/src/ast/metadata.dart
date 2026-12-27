@@ -350,6 +350,22 @@ final RegExp _digits = RegExp(r'^\d+$');
 int? parseColumnCount(String value) =>
     _digits.hasMatch(value) ? int.tryParse(value) : null;
 
+/// Parses the value of `{transpose: N}` with its optional letter, or returns
+/// `null` when it is not of that form.
+({int semitones, TransposeQualifier qualifier})? parseTranspose(String value) {
+  final m = _transposeRe.firstMatch(value);
+  if (m == null) return null;
+  return (
+    semitones: int.parse(m.group(1)!),
+    qualifier: switch (m.group(2)?.toLowerCase()) {
+      's' || '#' || '♯' => TransposeQualifier.sharps,
+      'f' || 'b' || '♭' => TransposeQualifier.flats,
+      'k' => TransposeQualifier.followKey,
+      _ => TransposeQualifier.none,
+    },
+  );
+}
+
 /// Reduces a stream of [Directive]s into a typed [Metadata].
 ///
 /// Directives whose name is not recognised as metadata are ignored; the
@@ -480,19 +496,13 @@ class _MetadataBuilder {
   }
 
   void _setTranspose(Directive d, String value) {
-    final m = _transposeRe.firstMatch(value);
-    if (m == null) {
+    final parsed = parseTranspose(value);
+    if (parsed == null) {
       _invalidNumber(d, 'transpose', value);
       return;
     }
-    transpose = int.parse(m.group(1)!);
-    final tag = m.group(2)?.toLowerCase();
-    transposeQualifier = switch (tag) {
-      's' || '#' || '♯' => TransposeQualifier.sharps,
-      'f' || 'b' || '♭' => TransposeQualifier.flats,
-      'k' => TransposeQualifier.followKey,
-      _ => TransposeQualifier.none,
-    };
+    transpose = parsed.semitones;
+    transposeQualifier = parsed.qualifier;
   }
 
   void _setInt(Directive d, String name, String value) {
