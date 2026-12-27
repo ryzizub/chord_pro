@@ -126,6 +126,7 @@ void main() {
         'F/Eb ring': 'F/Eb',
         'ring C^': 'C^',
         'Am D.C.': 'Am',
+        'Hm D.S. al Coda': 'Hm',
         'Am CODA': 'Am',
         'riff Esaug': 'Esaug',
         'Cis Fm hold': 'Cis Fm',
@@ -142,9 +143,26 @@ void main() {
       expect(_bracket('Am riff').chord, equals(Chord.tryParse('Am')));
     });
 
+    test('has the chords next to a numbered label', () {
+      const brackets = {
+        'Verse 1: Am': 'Am',
+        'Verse 1: Am F': 'Am F',
+        'Verse I: Am': 'Am',
+        'Part 1 Hm': 'Hm',
+        'Capo 2 Am': 'Am',
+        'Capo 2: Cmaj7': 'Cmaj7',
+        'F Am Verse 2': 'F Am',
+        'Verse 1 - C6/9': 'C6/9',
+        'Capo 2 C Am': 'C Am',
+        'riff N.C. Am': 'Am',
+      };
+      expect(_chordsOf(brackets.keys), equals(brackets));
+    });
+
     test('is empty for words, also when one could be a chord', () {
       final brackets = [
-        'Chorus', 'D.C.', 'D.C. al Fine', 'C stop', 'A tempo', 'B section', //
+        'Chorus', 'D.C.', 'D.C. al Fine', 'D.S.', 'C stop', 'A tempo',
+        'B section', //
         '(C stop)', 'B-Teil', 'Do it', 'Go back', 'As written', 'Halt hier', //
         'Verse A', 'Teil A/B', 'Part B2', 'x2', '...', '%{key}', '<b></b>',
         '()',
@@ -173,7 +191,7 @@ void main() {
       final brackets = [
         'E-Bow Hm', 'A-Teil: Hm', 'Hm Part-B', '(E-Bow Hm)', //
         'Verse A: Am F', 'A tempo Hm', 'Am C riff', 'Teil A/B Hm',
-        'B2 – Part Hm',
+        'B2 – Part Hm', 'Am F Verse 2', 'A part 2 Hm',
       ];
       expect(
         _chordsOf(brackets),

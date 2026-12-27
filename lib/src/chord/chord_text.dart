@@ -173,16 +173,16 @@ class _ChordScanner {
       final chord = Chord.tryParse(name, notesMode: notesMode);
       if (chord == null) continue;
       final part = (start: start, end: end, chord: chord);
+      // The number of `Verse 1` and a rest are no label that could move.
+      var neighbour = _Neighbour.other;
       if (chord.system != ChordSystem.letter) {
         _degrees.add(part);
       } else if (!name.startsWith('N')) {
         // `N.C.` between chords is a rest.
         _chords.add((part: part, isInParentheses: isInParentheses));
+        if (!_isClear(chord)) neighbour = _Neighbour.bareName;
       }
-      _addNeighbour(
-        _isClear(chord) ? _Neighbour.other : _Neighbour.bareName,
-        isInParentheses: isInParentheses,
-      );
+      _addNeighbour(neighbour, isInParentheses: isInParentheses);
       return end;
     }
     return null;
@@ -332,8 +332,8 @@ final RegExp _noteLetter = RegExp('^[A-H]');
 /// `F#g`, but not the `riff#2` of a remark.
 final RegExp _sharpInWord = RegExp(r'\p{L}[#♯♭](?!\d)', unicode: true);
 
-/// `D.C.` is not two chords but "da capo".
-final RegExp _daCapo = RegExp(r'^\P{L}*D\.C\P{L}*$', unicode: true);
+/// `D.C.` is not two chords but "da capo", and `D.S.` is "dal segno".
+final RegExp _daCapo = RegExp(r'^\P{L}*D\.[CS]\P{L}*$', unicode: true);
 
 final RegExp _upperCase = RegExp(r'\p{Lu}', unicode: true);
 
