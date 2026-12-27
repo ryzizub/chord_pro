@@ -331,7 +331,7 @@ Multi-valued metadata invariants:
 - [x] `X` may contain letters, digits, underscores. (directives-env)
 - [x] Custom (unknown) environments must be treated as song lyrics. (directives-env, verbatim: "unknown (unhandled) environments should always be treated as part of the song lyrics")
 - [x] Optional label attribute: `label="text"` (preferred) or legacy bare value `{start_of_X: text}`. (directives-env, since 5.1 / 6.0; cheat_sheet: "Section labels available since version 6.0")
-- [ ] Multi-line label via `\n`: `label="Verse 1\nAll"`. (directives-env)
+- [x] Multi-line label via `\n`: `label="Verse 1\nAll"`. (directives-env)
 - [x] `{end_of_X}` must NOT carry a conditional selector even when `{start_of_X-sel}` does. (directives — Conditional, verbatim: "the section end must **not** include the selector")
 
 ### 6.2 Built-in environments
@@ -583,7 +583,7 @@ Forms:
 
 Attributes (cheat_sheet + directives-image):
 
-- [ ] Bare form `{image: "<filename>"}` names the file, like `src=`. (directives-image)
+- [x] Bare form `{image: "<filename>"}` names the file, like `src=`. (directives-image)
 - [x] `src=<filename>` — image file. PNG/JPG/GIF/ABC/SVG supported.
 - [x] `width=<pts|%>` — desired width.
 - [x] `height=<pts|%>` — desired height.

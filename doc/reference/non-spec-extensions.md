@@ -14,4 +14,6 @@ The parser is more lenient than the published spec in a few places. Each extensi
 | `{start_of_grille}` … `{end_of_grille}` | `{start_of_grid}` | Read as `SectionKind.grille` with a verbatim body. chordpro.org has no page for it, and the reference implementation has it disabled. |
 | Quotes around a bare label, `{sov: "Verse 1"}` | `{sov: Verse 1}` | The quotes are left out of the label; the reference implementation prints them. |
 | `\\` at the end of a line      | —                    | A backslash that ends the line; the reference implementation joins the next line to it. |
+| `{eot }`, `{eot:}` and `{EOT}` in a tab, and the same forms in `abc`, `ly`, `svg` and `textblock` | `{eot}` | They end the section; the reference implementation keeps such a line as text. Something before the name, `{ eot }`, keeps it as text in both. |
+| A backslash in the file name of `{image}` | — | It stays, as in the example `"C:\Users\Me\Documents\myimage.png"` of the page; the reference implementation drops it in quotes. `\\`, `\"` and `\'` are escapes in both. |
 | `{new_song}` in a section hidden by its selector | —  | Starts the next song; the reference implementation skips it and joins the two songs. |

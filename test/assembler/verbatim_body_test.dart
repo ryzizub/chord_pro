@@ -171,6 +171,20 @@ void main() {
       }
     });
 
+    test('an end directive ends a text environment after its name', () {
+      // The reference implementation takes only the exact `{eot}` here, see
+      // doc/reference/non-spec-extensions.md.
+      for (final end in ['{eot }', '{eot:}', '{EOT}']) {
+        final result = ChordPro.parse('{sot}\nx\n$end');
+        expect(
+          result.songs.single.sections.single.lines,
+          hasLength(1),
+          reason: end,
+        );
+        expect(result.diagnostics, isEmpty, reason: end);
+      }
+    });
+
     test('`{ ns }` with a space before the name is body text', () {
       final result = ChordPro.parse('{sot}\n{ ns }\n{eot}');
       expect(result.songs, hasLength(1));

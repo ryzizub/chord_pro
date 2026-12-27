@@ -1,3 +1,5 @@
+import 'package:chord_pro/src/util/falsy.dart';
+
 /// Where chord diagrams should be rendered, set by the `{diagrams}`
 /// directive.
 ///
@@ -20,8 +22,8 @@ enum DiagramsPosition {
 
 /// Result of a `{diagrams}` (or `{g}`) directive.
 ///
-/// The directive accepts a boolean (`on`/`off`/`1`/`0`/`true`/`false`)
-/// and/or a position keyword. A position implicitly enables.
+/// The directive accepts a value that means on or off, or a position
+/// keyword. A position implicitly enables.
 class DiagramsSetting {
   /// Creates a new [DiagramsSetting].
   const DiagramsSetting({required this.enabled, this.position});
@@ -29,23 +31,15 @@ class DiagramsSetting {
   /// Decodes a `{diagrams}` value into a typed setting.
   ///
   /// `null`/empty → enabled (the bare directive form turns diagrams
-  /// on). Position keywords also enable.
+  /// on). Position keywords also enable. `0`, `off`, `false`, `null`, `no`
+  /// and `none` disable, and every other value enables.
   factory DiagramsSetting.fromValue(String? value) {
     final v = value?.trim().toLowerCase() ?? '';
     if (v.isEmpty) {
       return const DiagramsSetting(enabled: true);
     }
+    if (isFalsy(v)) return const DiagramsSetting(enabled: false);
     switch (v) {
-      case 'on':
-      case 'true':
-      case '1':
-      case 'yes':
-        return const DiagramsSetting(enabled: true);
-      case 'off':
-      case 'false':
-      case '0':
-      case 'no':
-        return const DiagramsSetting(enabled: false);
       case 'top':
         return const DiagramsSetting(
           enabled: true,

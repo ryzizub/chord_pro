@@ -18,6 +18,11 @@ void main() {
       expect(parseKv(r"label='it\'s nice'"), {'label': "it's nice"});
     });
 
+    test(r'`\n` in a quoted value is a new line', () {
+      expect(parseKv(r'label="Verse 1\nAll"'), {'label': 'Verse 1\nAll'});
+      expect(parseKv(r'label="a\\n\"b\""'), {'label': r'a\n"b"'});
+    });
+
     test('bare attribute -> empty value', () {
       expect(parseKv('persist label="X"'), {'persist': '', 'label': 'X'});
     });
@@ -47,10 +52,22 @@ void main() {
       expect(parseKv('Verse 1', defaultKey: 'label'), {'label': 'Verse 1'});
     });
 
-    test('bare leading value coexists with explicit attrs', () {
+    test('a value that does not start with key=value is taken whole', () {
+      for (final value in [
+        'Verse 1 of x=2',
+        'Verse 1 label="V"',
+        'x = 2',
+        '"Big" bad wolf',
+        '"Verse 1" align="left"',
+      ]) {
+        expect(parseKv(value, defaultKey: 'label'), {'label': value});
+      }
+    });
+
+    test('a value that starts with key=value has attributes only', () {
       expect(
-        parseKv('Verse 1 cc=mychorus', defaultKey: 'label'),
-        {'label': 'Verse 1', 'cc': 'mychorus'},
+        parseKv('cc=x label="Final"', defaultKey: 'label'),
+        {'cc': 'x', 'label': 'Final'},
       );
     });
 
@@ -62,10 +79,10 @@ void main() {
       );
     });
 
-    test('quoted bare default preserves whitespace', () {
+    test('quotes around the whole value are left out', () {
       expect(
-        parseKv('"Final Chorus" extra=1', defaultKey: 'label'),
-        {'label': 'Final Chorus', 'extra': '1'},
+        parseKv('"Final Chorus"', defaultKey: 'label'),
+        {'label': 'Final Chorus'},
       );
     });
 

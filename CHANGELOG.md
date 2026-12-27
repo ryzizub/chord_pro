@@ -20,6 +20,11 @@
   `chorusRecallInsideSection` stays. Move the `{chorus}` after the end of
   the section.
   Spec: <https://www.chordpro.org/chordpro/directives-env_chorus/>
+* A label without `label=` is the whole value. `{sov: Verse 1 of x=2}` had
+  the label `Verse 1 of` and an attribute `x`. The same holds for `{chorus: …}`
+  and for the shape in `{start_of_grid: …}`. To add attributes, write
+  `{sov: label="Verse 1" x="2"}`.
+  Spec: <https://www.chordpro.org/chordpro/directives-env/>
 
 ### Fixed
 
@@ -39,6 +44,18 @@
   Spec: <https://www.chordpro.org/chordpro/chordpro-directives/>
 * A comment directive without text, such as `{c:}`, no longer adds an empty
   line.
+* `\n` in a label starts a new line. `label="Verse 1\nAll"` was read as
+  `Verse 1nAll`.
+  Spec: <https://www.chordpro.org/chordpro/directives-env/>
+* `{image: "score.png"}` sets `ImageDirective.src`, and a backslash in the
+  file name stays.
+  Spec: <https://www.chordpro.org/chordpro/directives-image/>
+* `{grid}` turns the diagrams on, like `{g}` and `{diagrams}`.
+  Spec: <https://www.chordpro.org/chordpro/directives-grid_legacy/>
+* `{diagrams: none}` and `{diagrams: null}` turn the diagrams off, and a
+  later `{diagrams: on}` keeps the position that was given before.
+  Spec: <https://www.chordpro.org/chordpro/key_value_pairs/>
+* An unknown `{titles}` value keeps the alignment that was set before it.
 
 ## 0.9.0
 
