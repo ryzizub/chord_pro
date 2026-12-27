@@ -1,4 +1,5 @@
 import 'package:chord_pro/src/ast/transpose_qualifier.dart';
+import 'package:chord_pro/src/chord/key_name.dart';
 import 'package:chord_pro/src/diagnostic/diagnostic.dart';
 import 'package:chord_pro/src/directive/directive.dart';
 import 'package:chord_pro/src/util/equality.dart';
@@ -35,14 +36,16 @@ class Metadata {
     this.other = const {},
   });
 
-  // Copies [source] with [keys] and [transpose] replaced. A generative
+  // Copies [source] with what a transposition changes replaced. A generative
   // constructor must initialize every final field or the library fails
   // to compile, so a new field cannot be silently dropped from copies.
   // Reached from outside this library through [MetadataCopy].
   Metadata._copy(
     Metadata source, {
     required this.keys,
+    required this.capo,
     required this.transpose,
+    required this.transposeQualifier,
   })  : titles = source.titles,
         sortTitles = source.sortTitles,
         subtitles = source.subtitles,
@@ -59,8 +62,6 @@ class Metadata {
         times = source.times,
         tempos = source.tempos,
         duration = source.duration,
-        capo = source.capo,
-        transposeQualifier = source.transposeQualifier,
         columns = source.columns,
         tags = source.tags,
         other = source.other;
@@ -276,12 +277,24 @@ class Metadata {
 /// Internal copy helper for [Metadata]; deliberately not exported from
 /// the public barrel.
 extension MetadataCopy on Metadata {
-  /// Returns a copy of this [Metadata] with [keys] and/or [transpose]
-  /// replaced; omitted arguments keep their current value.
-  Metadata copyWith({List<String>? keys, int? transpose}) => Metadata._copy(
+  /// Returns a copy of this [Metadata] with [keys] replaced.
+  Metadata copyWith({required List<String> keys}) => Metadata._copy(
         this,
-        keys: keys ?? this.keys,
-        transpose: transpose ?? this.transpose,
+        keys: keys,
+        capo: capo,
+        transpose: transpose,
+        transposeQualifier: transposeQualifier,
+      );
+
+  /// Returns a copy of this [Metadata] with [keys] replaced and without the
+  /// transposition. With [decapo] the capo is left out too.
+  Metadata resolvedWith({required List<String> keys, required bool decapo}) =>
+      Metadata._copy(
+        this,
+        keys: keys,
+        capo: decapo ? null : capo,
+        transpose: null,
+        transposeQualifier: TransposeQualifier.none,
       );
 }
 
@@ -374,12 +387,11 @@ const Set<String> _scalarMetadataNames = {
 ///
 /// - `sorttitle` / `sortartist` per `directives-sorttitle/` and
 ///   `directives-sortartist/`: one entry per `title` / `artist`.
-/// - `key` / `time` / `tempo` per `directives-key/` etc.: each
-///   declaration applies from its position onward.
+/// - `time` per `directives-time/`: each declaration applies from its
+///   position onward.
 const Set<String> _multiValuedMetadataNames = {
   'sorttitle',
   'sortartist',
-  'key',
   'time',
 };
 
@@ -391,6 +403,47 @@ final RegExp _brackets = RegExp(r'[\[\]]');
 /// (`Song.pm:2384`).
 int? parseColumnCount(String value) =>
     _digits.hasMatch(value) ? int.tryParse(value) : null;
+
+/// Parses the value of `{transpose: N}` with its optional letter, or returns
+/// `null` when it is not of that form.
+({int semitones, TransposeQualifier qualifier})? parseTranspose(String value) {
+  final m = _transposeRe.firstMatch(value);
+  if (m == null) return null;
+  return (
+    semitones: int.parse(m.group(1)!),
+    qualifier: switch (m.group(2)?.toLowerCase()) {
+      's' || '#' || '♯' => TransposeQualifier.sharps,
+      'f' || 'b' || '♭' => TransposeQualifier.flats,
+      'k' => TransposeQualifier.followKey,
+      _ => TransposeQualifier.none,
+    },
+  );
+}
+
+/// The values that a metadata [value] holds. With [autosplit] it is split at
+/// `; ` (`chordpro-configuration-generic/`, `Song.pm:2242`).
+List<String> splitMetadataValue(String value, {required bool autosplit}) =>
+    autosplit
+        ? value
+            .split('; ')
+            .map((item) => item.trim())
+            .where((item) => item.isNotEmpty)
+            .toList(growable: false)
+        : [value];
+
+/// The key that a `{key}` with this [value] sets, without the brackets of
+/// `{key: [C]}`.
+///
+/// Of several values it is the first one that names a key, where the
+/// reference implementation stops reading (`Song.pm:2259`). When none does, it
+/// is the first one as written. Returns `null` for an empty [value].
+String? readKeyValue(String value, {required bool autosplit}) {
+  final items = splitMetadataValue(value, autosplit: autosplit);
+  if (value.isEmpty || items.isEmpty) return null;
+  return items
+      .firstWhere(isKeyName, orElse: () => items.first)
+      .replaceAll(_brackets, '');
+}
 
 /// Reduces a stream of [Directive]s into a typed [Metadata].
 ///
@@ -407,7 +460,8 @@ int? parseColumnCount(String value) =>
 /// When [autosplit] is `true`, a value is split at `; ` into several
 /// values, so `{artist: A; B}` names two artists. `{title}` and
 /// `{subtitle}` stay whole, but `{meta: title A; B}` does not
-/// (`Song.pm:2220`, `Song.pm:2242`). An item without a value adds nothing.
+/// (`Song.pm:2220`, `Song.pm:2242`). A `{key}` takes only the first value
+/// that names a key. An item without a value adds nothing.
 ///
 /// When [diagnostics] is supplied, a warning is appended for every
 /// directive that wants a whole number but was given something else
@@ -476,6 +530,7 @@ class _MetadataBuilder {
     if (name == 'columns') return _setInt(d, name, value);
     if (value.isEmpty) return;
     if (name == 'transpose') return _setTranspose(d, value);
+    if (name == 'key') return _addKey(value);
     if (_scalarMetadataNames.contains(name)) _setScalar(name, value);
     for (final item in _split(d, name, value)) {
       _addItem(d, name, item);
@@ -485,8 +540,12 @@ class _MetadataBuilder {
   /// The values that [value] holds.
   Iterable<String> _split(Directive d, String name, String value) {
     final isWhole = !d.fromMeta && (name == 'title' || name == 'subtitle');
-    if (!autosplit || isWhole) return [value];
-    return value.split('; ').map((v) => v.trim()).where((v) => v.isNotEmpty);
+    return splitMetadataValue(value, autosplit: autosplit && !isWhole);
+  }
+
+  void _addKey(String value) {
+    final key = readKeyValue(value, autosplit: autosplit);
+    if (key != null) keys.add(key);
   }
 
   void _addItem(Directive d, String name, String value) {
@@ -536,9 +595,6 @@ class _MetadataBuilder {
         sortTitles.add(value);
       case 'sortartist':
         sortArtists.add(value);
-      case 'key':
-        // `{key: [C]}` is the key of C (Song.pm:2260).
-        keys.add(value.replaceAll(_brackets, ''));
       case 'time':
         times.add(value);
     }
@@ -556,19 +612,13 @@ class _MetadataBuilder {
   }
 
   void _setTranspose(Directive d, String value) {
-    final m = _transposeRe.firstMatch(value);
-    if (m == null) {
+    final parsed = parseTranspose(value);
+    if (parsed == null) {
       _invalidNumber(d, 'transpose', value);
       return;
     }
-    transpose = int.parse(m.group(1)!);
-    final tag = m.group(2)?.toLowerCase();
-    transposeQualifier = switch (tag) {
-      's' || '#' || '♯' => TransposeQualifier.sharps,
-      'f' || 'b' || '♭' => TransposeQualifier.flats,
-      'k' => TransposeQualifier.followKey,
-      _ => TransposeQualifier.none,
-    };
+    transpose = parsed.semitones;
+    transposeQualifier = parsed.qualifier;
   }
 
   void _setInt(Directive d, String name, String value) {

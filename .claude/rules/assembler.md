@@ -16,7 +16,7 @@ paths:
   decides what else to do with it, including selector-suppressed ones. Never
   `continue` past that append. Inside a verbatim body (tab, abc, ly, svg,
   textblock, grille, grid) only the matching `end_of_X` and a song
-  boundary (ADR 0010) are directives; every other line, brace-leading or
+  boundary (ADR 0011) are directives; every other line, brace-leading or
   not, is body text.
 - Selector-suppressed content is flagged (`Section.isSelectorSuppressed`),
   never dropped. Typed reductions filter selectors themselves.
