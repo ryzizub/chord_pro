@@ -133,6 +133,7 @@
   throws a `FormatException`.
 * The label after the shape of a grid, `{start_of_grid: 4x4 Intro}`, and a
   label without a shape, `{start_of_grid: Intro}`, are on `Section.label`.
+  An empty `label=""` counts as none.
   Spec: <https://www.chordpro.org/chordpro/directives-env_grid/>
 * A grid whose shape is zero, `{start_of_grid: 0}`, is reported as
   `invalidNumericValue`, and the preceding shape applies.

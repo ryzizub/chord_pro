@@ -662,7 +662,8 @@ class _Assembler {
     GridShape? shape;
     if (startKind.kind == SectionKind.grid) {
       final grid = _takeGridShape(attrs, directive);
-      label ??= grid.label;
+      // An empty label counts as none (Song.pm:1657).
+      if (label == null || label.isEmpty) label = grid.label;
       shape = grid.shape;
       if (!isSelectorSuppressed) gridShape = shape;
     }

@@ -192,6 +192,13 @@ void main() {
       expect(section('{sog shape="A" label="B"}').label, 'B');
     });
 
+    test('is not an empty `label`', () {
+      // An empty label counts as none (Song.pm:1657).
+      expect(section('{sog label="" shape="4x4 Solo"}').label, 'Solo');
+      expect(section('{sog label="" shape="Solo"}').label, 'Solo');
+      expect(section('{sog label=""}').label, isNull);
+    });
+
     test('is all text after a shape without `shape=`', () {
       // "However, in this form you cannot use other properties."
       expect(section('{sog: 4x4 label="B"}').label, 'label="B"');
