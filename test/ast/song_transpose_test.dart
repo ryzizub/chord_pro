@@ -70,6 +70,22 @@ void main() {
       expect(moved.sections.first.gridAttributes?.measures, 4);
       expect(moved.sections.first.gridAttributes?.beats, 4);
     });
+
+    test('keeps the shape and the cells of a grid', () {
+      final song = ChordPro.parseSong(
+        '{sog: 2x3}\n| . |\n{eog}\n{sog}\nA | . / |S\n{eog}',
+      );
+      final moved = song.transposed(2);
+      expect(
+        moved.sections.map((s) => s.gridShape),
+        [for (var i = 0; i < 2; i++) const GridShape(measures: 2, beats: 3)],
+      );
+      expect(
+        moved.sections.map((s) => s.lines.single.grid),
+        song.sections.map((s) => s.lines.single.grid),
+      );
+      expect(moved.sections.last.lines.single.grid?.tokens, hasLength(4));
+    });
   });
 }
 

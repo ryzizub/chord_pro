@@ -111,6 +111,7 @@ class Song {
             isChorusRecall: s.isChorusRecall,
             isSelectorSuppressed: s.isSelectorSuppressed,
             attributes: s.attributes,
+            gridShape: s.gridShape,
             span: s.span,
             lines: List.unmodifiable(
               s.lines.map(

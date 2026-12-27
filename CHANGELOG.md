@@ -64,8 +64,22 @@
   such a name for an instrument or a user, rename the selector.
   Spec: <https://www.chordpro.org/chordpro/chordpro-directives/>
 
+* A line in a `{start_of_grid}` that starts with `{` and ends with `}` is a
+  directive and no longer text. `{comment: twice}` is a comment line,
+  `{key: D}` changes the key and `{start_of_verse}` starts a verse. Handle
+  the other values of `Line.kind` in a grid section.
+  Spec: <https://www.chordpro.org/chordpro/directives-env_grid/>
+
 ### New
 
+* `Line.grid` has the bar lines, voltas, cells, repeats, strum marks and
+  margins of a line in a `{start_of_grid}` as typed values, and
+  `parseGridLine` reads a single line. `Line.kind` is still
+  `LineKind.verbatim` and `Line.verbatim` still has the text.
+  Spec: <https://www.chordpro.org/chordpro/directives-env_grid/>
+* `Section.gridShape` is the shape that applies to a grid: its own, else that
+  of the preceding grid in the song, else `1+4x4+1`.
+  Spec: <https://www.chordpro.org/chordpro/directives-env_grid/>
 * `Metadata.albums` and `Metadata.copyrights` hold every `{album}` and
   `{copyright}`. `album` and `copyright` still hold the last one.
   Spec: <https://www.chordpro.org/chordpro/directives-album/>
@@ -117,6 +131,11 @@
 * A number that is too big for an `int`, as in
   `{transpose: 99999999999999999999}` or in the shape of a grid, no longer
   throws a `FormatException`.
+* The label after the shape of a grid, `{start_of_grid: 4x4 Intro}`, and a
+  label without a shape, `{start_of_grid: Intro}`, are on `Section.label`.
+  Spec: <https://www.chordpro.org/chordpro/directives-env_grid/>
+* A grid whose shape is zero, `{start_of_grid: 0}`, is reported as
+  `invalidNumericValue`, and the preceding shape applies.
 * `{diagrams: none}` and `{diagrams: null}` turn the diagrams off, and a
   later `{diagrams: on}` keeps the position that was given before.
   Spec: <https://www.chordpro.org/chordpro/key_value_pairs/>

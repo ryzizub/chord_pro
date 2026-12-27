@@ -7,13 +7,10 @@
 - `copy` and `copyall` in a `{define}` are the name of the other chord. The parser has no list of known chords, so it neither copies the attributes nor reports an unknown name.
 - The parser does not know the instrument. It checks that `frets` and `fingers` of a `{define}` have the same number of positions, but not that this is the number of strings.
 - `Song.formatting` holds the values at the end of the song. A colour that applies to a few lines only, `{textcolour: red}` … `{textcolour}`, is in `Song.directives` with its position.
-- A `{start_of_grid}` without a shape has no shape values on `Section.gridAttributes`; the shape of the preceding grid is not carried over.
 - `{pagetype}` lands in `Song.directives` only — no typed access.
 - The `[^]` chord-recall operator (ChordPro 6.070, experimental) is emitted as a `ChordRecallToken` in the inline token stream; advancing the active cc-set cursor is a rendering concern.
-- `{start_of_grid}` bodies are captured verbatim, so the grid token vocabulary (`.` empty cell, `/` play-here, `~` multi-chord cell, bar and volta symbols, `%`/`%%` repeats, and the 6.080 strum indicators) is not surfaced as tokens, and `Song.transposed` leaves chords inside a grid at their original pitch. Because
-the body is verbatim, a grid line starting with `{` is body text rather than a
-directive, matching the delegated environments; the reference implementation
-reaches its generic directive branch for grid lines.
+- `Song.transposed` leaves the chords inside a `{start_of_grid}` at their original pitch. They are typed on `Line.grid`, so an app can move them itself.
+- A chord in parentheses or in markup in a cell of a grid, `(C)` or `<b>C</b>`, is a `GridChord` with its text but without a `chord`.
 - `{transpose}` does not cascade into `{start_of_abc}` bodies, which the spec says it should; ABC bodies are handed to the delegate exactly as written. Use the ABC `%%transpose` directive instead.
 - `Chord.tryParse` does not validate what follows a letter root: any suffix after `A`–`H` becomes the chord's `extension`. A bracketed word such as `[Hello]` therefore parses as root `H` with extension `ello`, and `Song.transposed` shifts it (`[C#ello]` up one semitone).
 - Chord-over-lyrics legacy auto-conversion (`chords-over-lyrics/`) is not implemented; supply ChordPro-format input.

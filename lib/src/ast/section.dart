@@ -1,4 +1,5 @@
 import 'package:chord_pro/src/ast/grid_attributes.dart';
+import 'package:chord_pro/src/ast/grid_shape.dart';
 import 'package:chord_pro/src/ast/line.dart';
 import 'package:chord_pro/src/ast/textblock_attributes.dart';
 import 'package:chord_pro/src/source/source_span.dart';
@@ -60,6 +61,7 @@ class Section {
     this.isChorusRecall = false,
     this.isSelectorSuppressed = false,
     this.attributes = const {},
+    this.gridShape,
   });
 
   /// Which environment produced this section.
@@ -115,8 +117,16 @@ class Section {
   /// body or whose body collapsed entirely into [label].
   final Map<String, String> attributes;
 
-  /// Typed grid attributes (shape, cc), only populated when
-  /// [kind] is [SectionKind.grid].
+  /// The shape that applies to this grid, or `null` when [kind] is not
+  /// [SectionKind.grid].
+  ///
+  /// It is the shape that the grid has itself, else that of the preceding
+  /// grid in the song, else `1+4x4+1`.
+  /// Spec: <https://www.chordpro.org/chordpro/directives-env_grid/>
+  final GridShape? gridShape;
+
+  /// Typed grid attributes (shape, cc) as written, only populated when
+  /// [kind] is [SectionKind.grid]. See [gridShape] for the shape to use.
   ///
   /// Decoded on each access (the shape is re-matched and a new
   /// [GridAttributes] allocated), so hoist it out of a render loop
@@ -144,7 +154,8 @@ class Section {
           other.span == span &&
           other.isChorusRecall == isChorusRecall &&
           other.isSelectorSuppressed == isSelectorSuppressed &&
-          mapEquals(other.attributes, attributes);
+          mapEquals(other.attributes, attributes) &&
+          other.gridShape == gridShape;
 
   @override
   int get hashCode => Object.hash(
@@ -156,5 +167,6 @@ class Section {
         isChorusRecall,
         isSelectorSuppressed,
         mapHash(attributes),
+        gridShape,
       );
 }

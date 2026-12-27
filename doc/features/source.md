@@ -4,7 +4,7 @@
 - ChordPro 6.060 brace-form `\u{X+}` Unicode escape (1+ hex digits, supports surrogate-pair recombination).
 - Lines that start with `#` dropped. A `#` after a space is text.
 - A TAB character is read as one space.
-- `parser.altbrackets` configuration (`ChordPro.parse(..., altBrackets: '«»')`) reads the configured pair as chord brackets. The rewrite applies to lyric lines only — directive values and verbatim bodies (`tab`, `grid`, `abc`, `ly`, `svg`, `textblock`, `grille`) keep the characters as written, so a song that uses `«»` as quotation marks is not mangled.
+- `parser.altbrackets` configuration (`ChordPro.parse(..., altBrackets: '«»')`) reads the configured pair as chord brackets. The rewrite applies to lyric lines and to `Line.grid` only — directive values and verbatim text (`Line.verbatim` in `tab`, `grid`, `abc`, `ly`, `svg`, `textblock`, `grille`) keep the characters as written, so a song that uses `«»` as quotation marks is not mangled.
 - `parser.preprocess` hook via `preprocessors:` — a `List<Preprocessor>` of `String Function(String line)` functions applied to every source line before scanning.
 - `settings.notes` via `notesMode: true` — lowercase `a`–`g` accepted as letter-system chord roots.
 - `settings.strict` via `strict: true` — emits a `DiagnosticCode.missingKey` warning for any song that declares no key (either `{key}` or `{meta: key …}`).

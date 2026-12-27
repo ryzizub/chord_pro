@@ -28,4 +28,8 @@ The parser is more lenient than the published spec in a few places. Each extensi
 | `{textsize: 14pt}`, `{textsize: big}` | `{textsize: 14}` | The value of a size stays as written; the reference implementation warns and ignores it. |
 | `{textfont: a}` `{textsize: 9}` `{textfont}` | — | The size stays. The page says that `{textfont}` "will also reset the size"; as in the reference implementation, it does so for a size that a font directive set. |
 | Two songs of which the first has only metadata, `{title: A}` `{ns}` `{title: B}` | — | They are two songs, because "the current song, if any, is complete"; the reference implementation joins them. |
+| A grid line that starts with `:\|`, as in `:\| C . \|` | — | It starts with the end of a repeat; the reference implementation puts the `:` into the left margin. |
+| `{`, `}` and `}{` in a grid line | `\|:`, `:\|`, `:\|:` | The older repeat symbols, as in the reference implementation. |
+| `*text` in a cell of a grid    | —                    | The text without the `*`, as `[*text]` in lyrics and as in the reference implementation. |
+| `{start_of_grid: 4x0}`         | —                    | A shape without cells is reported as `invalidNumericValue`, like `0`, and the preceding shape applies; the reference implementation takes it. |
 | `{new_song}` in a section hidden by its selector | —  | Starts the next song; the reference implementation skips it and joins the two songs. |

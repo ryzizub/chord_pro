@@ -12,7 +12,7 @@ final upTwo = ChordPro.parseSong(source).transposed(2);
 final inFlats = song.transposed(0, accidentals: AccidentalPreference.flats);
 ```
 
-Nashville and Roman chords already abstract over key, so they pass through unchanged. Chords inside verbatim bodies — `tab`, `grid`, `abc` and the other delegated environments — are not transposed; see [known limitations](../reference/limitations.md).
+Nashville and Roman chords already abstract over key, so they pass through unchanged. Chords in a `grid` and in the verbatim bodies — `tab`, `abc` and the other delegated environments — are not transposed; see [known limitations](../reference/limitations.md).
 
 Activate conditional directives like `{title-guitar: …}` / `{title-guitar!: …}` by passing a selector set:
 
