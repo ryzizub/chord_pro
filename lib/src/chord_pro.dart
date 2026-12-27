@@ -34,7 +34,7 @@ class ChordPro {
   /// characters.
   ///
   /// [notesMode] mirrors the `settings.notes` configuration option: when
-  /// `true`, lowercase `a`–`g` are accepted as letter-system chord roots.
+  /// `true`, lowercase `a`–`h` are accepted as letter-system chord roots.
   ///
   /// [strict] mirrors `settings.strict`: when `true`, a warning is emitted
   /// for each song that lacks a `{key}` directive. Defaults to `false`,

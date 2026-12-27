@@ -119,6 +119,7 @@ class ChordDefinition {
 }
 
 final RegExp _numberRe = RegExp(r'^\d+$');
+final RegExp _minusRe = RegExp('^-');
 final RegExp _fingerLetterRe = RegExp(r'^[A-MO-WYZ]$');
 final RegExp _mutedRe = RegExp(r'^[-xXN]$');
 
@@ -220,7 +221,7 @@ ChordDefinition? parseChordDefinition(
 bool _accepts(String keyword, String value) => switch (keyword) {
       'base-fret' || 'keys' => _isNumber(value),
       'frets' =>
-        _mutedRe.hasMatch(value) || _isNumber(value.replaceFirst('-', '')),
+        _mutedRe.hasMatch(value) || _isNumber(value.replaceFirst(_minusRe, '')),
       'fingers' => value.length == 1 || _isNumber(value),
       _ => true,
     };
@@ -299,10 +300,7 @@ final RegExp _wordRe = RegExp('(?:$_wordPart)+');
 final RegExp _escapeRe = RegExp(r'\\(.)');
 
 /// The number of the fret, or `null` for a string that does not sound.
-int? _parseFret(String s) {
-  final n = int.tryParse(s);
-  return n == null || n < 0 ? null : n;
-}
+int? _parseFret(String s) => s.startsWith('-') ? null : int.tryParse(s);
 
 Object? _parseFinger(String s) {
   if (_mutedRe.hasMatch(s)) return null;

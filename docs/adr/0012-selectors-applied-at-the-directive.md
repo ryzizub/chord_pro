@@ -1,4 +1,4 @@
-# 0011. Selectors are applied where the directive stands
+# 0012. Selectors are applied where the directive stands
 
 - Status: Accepted
 - Date: 2026-12-27

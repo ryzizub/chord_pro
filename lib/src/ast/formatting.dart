@@ -115,7 +115,7 @@ const Map<String, String> _formattingAliases = {
 /// meaning for another consumer.
 ///
 /// A selector on a directive is not looked at; the assembler passes only the
-/// directives whose selector applies (ADR 0011).
+/// directives whose selector applies (ADR 0012).
 FormattingSettings reduceFormatting(Iterable<Directive> directives) {
   final values = <String, _FormattingValues>{};
   for (final d in directives) {
