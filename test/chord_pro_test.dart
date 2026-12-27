@@ -94,6 +94,55 @@ void main() {
       expect(result.songs[1].metadata.titles, ['B']);
     });
 
+    test('a {new_song} with no song before it starts no extra song', () {
+      final songs = ChordPro.parse('{ns}\n{title: A}\na\n').songs;
+      expect(songs.single.metadata.titles, ['A']);
+      expect(songs.single.directives.map((d) => d.name), ['ns', 'title']);
+    });
+
+    test('repeated {new_song} lines start one song', () {
+      final songs = ChordPro.parse('{title: A}\n{ns}\n{ns}\n{title: B}').songs;
+      expect(songs.map((s) => s.metadata.titles), [
+        ['A'],
+        ['B'],
+      ]);
+    });
+
+    test('a {new_song} at the end of the file starts no extra song', () {
+      expect(ChordPro.parse('{title: A}\na\n{ns}\n').songs, hasLength(1));
+      expect(ChordPro.parse('{title: A}\n{ns}\n{ns}\n').songs, hasLength(1));
+    });
+
+    test('a file with only {new_song} still has one empty song', () {
+      expect(ChordPro.parse('{ns}').songs, hasLength(1));
+    });
+
+    group('a {new_song} with a selector', () {
+      const source = '{title: A}\n{ns-ukulele toc=no}\nb\n';
+
+      test('starts a song when the selector applies', () {
+        final songs = ChordPro.parse(source, selectors: {'ukulele'}).songs;
+        expect(songs, hasLength(2));
+        expect(songs.last.tocSuppressed, isTrue);
+      });
+
+      test('is ignored when the selector does not apply', () {
+        final song = ChordPro.parse(source).songs.single;
+        expect(song.tocSuppressed, isFalse);
+        expect(song.sections.single.lines, hasLength(1));
+        expect(song.directives.map((d) => d.name), ['title', 'ns']);
+      });
+
+      test('is ignored in a tab and adds no line to it', () {
+        final song =
+            ChordPro.parse('{sot}\nx\n{ns-ukulele}\ny\n{eot}').songs.single;
+        expect(
+          song.sections.single.lines.map((l) => l.verbatim),
+          ['x', 'y'],
+        );
+      });
+    });
+
     test('preserves directives in source order', () {
       const source = '{title: X}\n{capo: 2}\n{artist: Y}';
       final song = ChordPro.parseSong(source);

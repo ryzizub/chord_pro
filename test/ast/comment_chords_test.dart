@@ -58,10 +58,6 @@ void main() {
       expect((tokens.single as TextToken).text, equals('Slowly'));
     });
 
-    test('is empty for an empty comment', () {
-      expect(_comment('[C]la\n{comment}').tokens, isEmpty);
-    });
-
     test('has no directives and keeps a substitution as text', () {
       final line = _comment(r'{comment: see {c: b\} [C]}');
       expect(line.tokens.whereType<InlineDirectiveToken>(), isEmpty);

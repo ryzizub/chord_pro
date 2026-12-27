@@ -116,6 +116,30 @@ T:Sample
       expect(song.sections.single.lines, isEmpty);
     });
 
+    test('{chorus} inside an open section is ignored and reported', () {
+      final result = ChordPro.parse('{sov}\na\n{chorus}\nb\n{eov}\n');
+      final song = result.songs.single;
+
+      expect(song.sections.single.kind, SectionKind.verse);
+      expect(song.sections.single.lines, hasLength(2));
+      expect(
+        song.directives.map((d) => d.name),
+        ['sov', 'chorus', 'eov'],
+      );
+      expect(
+        result.diagnostics.single.code,
+        DiagnosticCode.chorusRecallInsideSection,
+      );
+      expect(result.diagnostics.single.span.line, 3);
+    });
+
+    test('a comment without text adds no line', () {
+      final result = ChordPro.parse('{c:}\n{ci}\n{cb: }\n{highlight:}\n');
+      expect(result.songs.single.sections, isEmpty);
+      expect(result.songs.single.directives, hasLength(4));
+      expect(result.diagnostics, isEmpty);
+    });
+
     test('stray end emits a diagnostic and no section', () {
       final result = ChordPro.parse('{end_of_verse}');
       expect(result.songs.single.sections, isEmpty);

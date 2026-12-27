@@ -7,15 +7,17 @@ paths:
 
 `assemble` is the only stateful stage. Keep it a single forward pass.
 
-- Branch order in the main loop is load-bearing: suppressed-section body →
-  open verbatim body → song boundary → song-level settings → selector gate →
-  definitions → chorus recall → section start/end → comment/layout/image →
-  fallthrough. A new directive gets a branch in the right slot, not at the top.
+- Branch order in the main loop is load-bearing: song boundary →
+  suppressed-section body → open verbatim body → song-level settings →
+  selector gate → definitions → chorus recall → section start/end →
+  comment/layout/image → fallthrough. A new directive gets a branch in the
+  right slot, not at the top.
 - Every directive is appended to the song's directive stream before a branch
   decides what else to do with it, including selector-suppressed ones. Never
   `continue` past that append. Inside a verbatim body (tab, abc, ly, svg,
-  textblock, grille, grid) only the matching `end_of_X` is a directive;
-  every other line, brace-leading or not, is body text.
+  textblock, grille, grid) only the matching `end_of_X` and a song
+  boundary (ADR 0011) are directives; every other line, brace-leading or
+  not, is body text.
 - Selector-suppressed content is flagged (`Section.isSelectorSuppressed`),
   never dropped. Typed reductions filter selectors themselves.
 - `finishSong()` flushes all per-song state. New per-song state must be reset

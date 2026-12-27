@@ -26,6 +26,18 @@ void main() {
       expect(ChordPro.parseSong(src).tocSuppressed, isFalse);
     });
 
+    test('{ns toc=no} at the start of the file applies to the first song', () {
+      final songs = ChordPro.parse('{ns toc=no}\n{title: A}\n[C]Hi').songs;
+      expect(songs.single.tocSuppressed, isTrue);
+    });
+
+    test('of repeated {ns} lines the last toc wins', () {
+      bool suppressed(String source) =>
+          ChordPro.parseSong(source).tocSuppressed;
+      expect(suppressed('{ns toc=no}\n{ns toc=yes}\n{title: A}'), isFalse);
+      expect(suppressed('{ns toc=no}\n{ns}\n{title: A}'), isTrue);
+    });
+
     test('{ns toc=false} also suppresses', () {
       const src = '{title: A}\n{ns toc=false}\n{title: B}';
       expect(ChordPro.parse(src).songs[1].tocSuppressed, isTrue);

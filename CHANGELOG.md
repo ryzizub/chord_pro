@@ -42,6 +42,16 @@
   dropped and is now text, and so is an indented `#(…)` in a LilyPond body.
   Move indented remarks to the first column.
   Spec: <https://www.chordpro.org/chordpro/chordpro-introduction/>
+* `{new_song}` / `{ns}` starts the next song also inside an open `tab`,
+  `grid`, `abc`, `ly`, `svg`, `textblock` or `grille`. It was body text, so
+  one missing `{end_of_tab}` swallowed the songs after it. To keep such a
+  line as text, write a space before the name: `{ ns }` (not in a `grid`).
+  Spec: <https://www.chordpro.org/chordpro/directives-new_song/>
+* A `{chorus}` inside another section is ignored and the section goes on. It
+  used to cut the section in two. The diagnostic
+  `chorusRecallInsideSection` stays. Move the `{chorus}` after the end of
+  the section.
+  Spec: <https://www.chordpro.org/chordpro/directives-env_chorus/>
 
 ### New
 
@@ -105,6 +115,15 @@
 * Spaces and colons before the name of a directive are ignored, so
   `{ comment: x }` is a comment and no longer a lyric line.
 * A TAB character is read as one space, as ChordPro does since 5.989.
+* A `{new_song}` at the start or the end of a file, or right after another
+  one, no longer makes an empty song. `{ns toc=no}` at the start of a file
+  now applies to the first song.
+  Spec: <https://www.chordpro.org/chordpro/directives-new_song/>
+* A `{new_song}` whose selector does not apply, such as `{ns-ukulele}`, is
+  ignored.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-directives/>
+* A comment directive without text, such as `{c:}`, no longer adds an empty
+  line.
 
 ## 0.9.0
 
