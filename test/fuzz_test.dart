@@ -57,6 +57,12 @@ const _fragments = <String>[
   '{end_of_chorus}',
   '{start_of_tab}',
   '{end_of_tab}',
+  '{sog}',
+  '{eog}',
+  '|S ',
+  ' :|2> ',
+  ' dn~',
+  '<span ',
   '{soc}',
   '{eoc}',
   '{sov-guitar}',
@@ -105,11 +111,30 @@ void _expectAccessorsSafe(Song song) {
     for (final line in section.lines) {
       expect(line.span.line, greaterThan(0));
       expect(line.span.column, greaterThan(0));
+      _expectGridSpansInside(line);
     }
   }
   // And so must the transforms.
   expect(() => song.transposed(7), returnsNormally);
   expect(() => song.transposed(-5), returnsNormally);
+}
+
+/// Every part of a grid line covers text of that line.
+void _expectGridSpansInside(Line line) {
+  final grid = line.grid;
+  if (grid == null) return;
+  final spans = [
+    ...grid.leftMargin.map((t) => t.span),
+    ...grid.tokens.map((t) => t.span),
+    ...grid.rightMargin.map((t) => t.span),
+  ];
+  for (final span in spans) {
+    expect(span.column, greaterThan(0));
+    expect(
+      span.column - 1 + span.length,
+      lessThanOrEqualTo(line.verbatim!.length),
+    );
+  }
 }
 
 const _huge = '99999999999999999999';

@@ -1,6 +1,7 @@
 import 'package:chord_pro/src/ast/section.dart';
 import 'package:chord_pro/src/chord/chord_definition.dart';
 import 'package:chord_pro/src/directive/image_directive.dart';
+import 'package:chord_pro/src/grid/grid_line.dart';
 import 'package:chord_pro/src/inline/inline_token.dart';
 import 'package:chord_pro/src/source/source_span.dart';
 import 'package:chord_pro/src/util/equality.dart';
@@ -59,10 +60,10 @@ enum CommentStyle {
 /// A single rendered line within a [Section].
 ///
 /// Structured lines carry parsed [tokens]; verbatim lines carry raw
-/// [verbatim] text; comment lines carry a [comment] string, its [tokens] and
-/// a [commentStyle]; image lines carry an [image] payload; layout-break and
-/// column lines carry a [layoutBreak] and a [columns] count; lines of chord
-/// diagrams carry [chordDiagrams].
+/// [verbatim] text, and in a grid also [grid]; comment lines carry a
+/// [comment] string, its [tokens] and a [commentStyle]; image lines carry an
+/// [image] payload; layout-break and column lines carry a [layoutBreak] and a
+/// [columns] count; lines of chord diagrams carry [chordDiagrams].
 class Line {
   /// Creates a structured line whose body is a list of [InlineToken]s.
   const Line({required this.tokens, required this.span})
@@ -73,11 +74,16 @@ class Line {
         image = null,
         layoutBreak = null,
         columns = null,
-        chordDiagrams = const [];
+        chordDiagrams = const [],
+        grid = null;
 
-  /// Creates a verbatim line (used inside tab/grid/abc/ly blocks).
-  const Line.verbatim({required String this.verbatim, required this.span})
-      : kind = LineKind.verbatim,
+  /// Creates a verbatim line (used inside tab/grid/abc/ly blocks). A line of
+  /// a grid also has its cells in [grid].
+  const Line.verbatim({
+    required String this.verbatim,
+    required this.span,
+    this.grid,
+  })  : kind = LineKind.verbatim,
         tokens = const [],
         comment = null,
         commentStyle = null,
@@ -97,7 +103,8 @@ class Line {
         image = null,
         layoutBreak = null,
         columns = null,
-        chordDiagrams = const [];
+        chordDiagrams = const [],
+        grid = null;
 
   /// Creates an image line emitted by an `{image: …}` directive.
   const Line.image({
@@ -110,7 +117,8 @@ class Line {
         commentStyle = null,
         layoutBreak = null,
         columns = null,
-        chordDiagrams = const [];
+        chordDiagrams = const [],
+        grid = null;
 
   /// Creates a layout-break line emitted by `{new_page}` and friends.
   const Line.layoutBreak({
@@ -123,7 +131,8 @@ class Line {
         commentStyle = null,
         image = null,
         columns = null,
-        chordDiagrams = const [];
+        chordDiagrams = const [],
+        grid = null;
 
   /// Creates a column-count line emitted by a `{columns: N}` directive.
   const Line.columns({required int this.columns, required this.span})
@@ -134,7 +143,8 @@ class Line {
         commentStyle = null,
         image = null,
         layoutBreak = null,
-        chordDiagrams = const [];
+        chordDiagrams = const [],
+        grid = null;
 
   /// Creates a line of chord diagrams emitted by `{chord: …}` directives.
   const Line.chordDiagrams({required this.chordDiagrams, required this.span})
@@ -145,7 +155,8 @@ class Line {
         commentStyle = null,
         image = null,
         layoutBreak = null,
-        columns = null;
+        columns = null,
+        grid = null;
 
   /// Discriminator across line flavours.
   final LineKind kind;
@@ -156,6 +167,11 @@ class Line {
 
   /// Raw text for a verbatim line, or `null` if not verbatim.
   final String? verbatim;
+
+  /// The bar lines, cells and margins of a line in a `{start_of_grid}`
+  /// body, or `null` for every other line. [verbatim] has the same line as
+  /// written.
+  final GridLine? grid;
 
   /// Comment text (without the directive name), or `null` if not a comment.
   ///
@@ -215,6 +231,7 @@ class Line {
           other.kind == kind &&
           listEquals(other.tokens, tokens) &&
           other.verbatim == verbatim &&
+          other.grid == grid &&
           other.comment == comment &&
           other.commentStyle == commentStyle &&
           other.image == image &&
@@ -228,6 +245,7 @@ class Line {
         kind,
         Object.hashAll(tokens),
         verbatim,
+        grid,
         comment,
         commentStyle,
         image,

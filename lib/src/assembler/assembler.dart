@@ -1,6 +1,8 @@
 import 'package:chord_pro/src/assembler/pitch_recorder.dart';
 import 'package:chord_pro/src/ast/diagrams_setting.dart';
 import 'package:chord_pro/src/ast/formatting.dart';
+import 'package:chord_pro/src/ast/grid_attributes.dart';
+import 'package:chord_pro/src/ast/grid_shape.dart';
 import 'package:chord_pro/src/ast/line.dart';
 import 'package:chord_pro/src/ast/metadata.dart';
 import 'package:chord_pro/src/ast/section.dart';
@@ -14,6 +16,7 @@ import 'package:chord_pro/src/directive/directive.dart';
 import 'package:chord_pro/src/directive/directive_parser.dart';
 import 'package:chord_pro/src/directive/image_directive.dart';
 import 'package:chord_pro/src/directive/kv_parser.dart';
+import 'package:chord_pro/src/grid/grid_parser.dart';
 import 'package:chord_pro/src/inline/inline_token.dart';
 import 'package:chord_pro/src/inline/inline_tokenizer.dart';
 import 'package:chord_pro/src/source/preprocessor.dart';
@@ -136,6 +139,9 @@ class _Assembler {
   TitlesAlignment? titlesAlignment;
   // Set by `{diagrams}` (or `{g}` alias) in the current song.
   DiagramsSetting? diagrams;
+  // The shape of the last grid in the current song. The next grid takes it
+  // when it has none (https://www.chordpro.org/chordpro/directives-env_grid/).
+  GridShape gridShape = GridShape.standard;
 
   void addLine(RawLine line) {
     if (line.isFileComment) return;
@@ -270,6 +276,7 @@ class _Assembler {
     pendingTocSuppressed = false;
     titlesAlignment = null;
     diagrams = null;
+    gridShape = GridShape.standard;
     directives = <Directive>[];
     visibleDirectives = <Directive>[];
     declared = DeclaredMetadata(autosplit: metadataAutosplit);
@@ -351,7 +358,7 @@ class _Assembler {
     // begin with (see [_addSuppressedVerbatimLine]).
     final pending = skipUntilEnd;
     if (pending == null) return false;
-    if (_isVerbatimKind(pending.kind)) {
+    if (_isTextKind(pending.kind)) {
       _addSuppressedVerbatimLine(line, directive, pending);
       return true;
     }
@@ -408,9 +415,10 @@ class _Assembler {
     // the matching `end_of_X` is interpreted; every other line — brace
     // leading or not — is body text (Song.pm:622 for tab, Song.pm:631
     // for the delegated environments, both of which test for their own
-    // end directive before the generic directive branch is reached).
+    // end directive before the generic directive branch is reached). A grid
+    // comes after that branch (Song.pm:891), so directives work in it.
     final openVerbatim = open;
-    if (openVerbatim == null || !openVerbatim.isVerbatim) return false;
+    if (openVerbatim == null || !_isTextKind(openVerbatim.kind)) return false;
     final kind = _StartKind(openVerbatim.kind, openVerbatim.customKind);
     if (_endsVerbatim(line, directive, kind)) return false;
     openVerbatim.addLine(line);
@@ -701,17 +709,59 @@ class _Assembler {
     // always wins.
     final defaultKey = startKind.kind == SectionKind.grid ? 'shape' : 'label';
     final attrs = parseKv(directive.value ?? '', defaultKey: defaultKey);
-    final label = _takeLabel(attrs);
+    var label = _takeLabel(attrs);
+    GridShape? shape;
+    if (startKind.kind == SectionKind.grid) {
+      final grid = _takeGridShape(attrs, directive);
+      // An empty label counts as none (Song.pm:1657).
+      if (label == null || label.isEmpty) label = grid.label;
+      shape = grid.shape;
+      if (!isSelectorSuppressed) gridShape = shape;
+    }
     return _OpenSection(
       kind: startKind.kind,
       customKind: startKind.customKind,
       label: label,
       attributes: Map<String, String>.unmodifiable(attrs),
+      gridShape: shape,
       startSpan: directive.span,
       notesMode: notesMode,
       altBrackets: brackets,
       isSelectorSuppressed: isSelectorSuppressed,
     );
+  }
+
+  /// Reads the shape of a grid from [attrs], with the label text that may
+  /// follow it: "just include the shape, optionally followed by label text"
+  /// (https://www.chordpro.org/chordpro/directives-env_grid/). Text that is
+  /// no shape is all label and leaves [attrs] (Song.pm:1650).
+  ({GridShape shape, String? label}) _takeGridShape(
+    Map<String, String> attrs,
+    Directive directive,
+  ) {
+    final written = GridAttributes.fromAttributes(attrs);
+    final measures = written.measures;
+    if (measures == null) {
+      return (shape: gridShape, label: _shapeLabel(attrs.remove('shape')));
+    }
+    final shape = GridShape(
+      leftMargin: written.leftMargin ?? 0,
+      measures: measures,
+      beats: written.beats ?? 1,
+      rightMargin: written.rightMargin ?? 0,
+    );
+    final label = _shapeLabel(written.shapeLabel);
+    if (shape.cells > 0) return (shape: shape, label: label);
+    diagnostics.add(
+      Diagnostic(
+        severity: DiagnosticSeverity.warning,
+        code: DiagnosticCode.invalidNumericValue,
+        message: 'The shape of a grid must not be zero, '
+            'got "${attrs['shape']}".',
+        span: directive.span,
+      ),
+    );
+    return (shape: gridShape, label: label);
   }
 
   /// The open section, or a new loose one starting at [span] when none is
@@ -790,15 +840,14 @@ class _Assembler {
   }
 }
 
-/// Whether [line] is the end directive of the open verbatim section [kind].
+/// Whether [line] is the end directive of the open text environment [kind].
 ///
-/// The text environments take only an end directive with nothing before its
-/// name, so `{ eot }` is a line of the tab (Song.pm:642). A grid reaches
-/// the generic directive branch, which ignores such spaces (Song.pm:1519).
+/// It has nothing before its name, so `{ eot }` is a line of the tab
+/// (Song.pm:642).
 bool _endsVerbatim(RawLine line, Directive? directive, _StartKind kind) {
   if (directive == null) return false;
   if (!_sameSection(_endKindOf(directive.name), kind)) return false;
-  return !_isTextKind(kind.kind) || !_spaceBeforeName.hasMatch(line.text);
+  return !_spaceBeforeName.hasMatch(line.text);
 }
 
 final RegExp _spaceBeforeName = RegExp(r'^\s*\{[:\s]');
@@ -808,7 +857,16 @@ final RegExp _spaceBeforeName = RegExp(r'^\s*\{[:\s]');
 /// labels", in quotes or not.
 /// Spec: https://www.chordpro.org/chordpro/directives-env/
 String? _takeLabel(Map<String, String> attrs) =>
-    attrs.remove('label')?.replaceAll(r'\n', '\n');
+    _withNewLines(attrs.remove('label'));
+
+/// The label in [text], which stands in the shape of a grid, or `null` when
+/// nothing does.
+String? _shapeLabel(String? text) {
+  final trimmed = text?.trim() ?? '';
+  return trimmed.isEmpty ? null : _withNewLines(trimmed);
+}
+
+String? _withNewLines(String? label) => label?.replaceAll(r'\n', '\n');
 
 /// Whether [name] is the `{new_song}` song boundary or its `{ns}` alias.
 bool _isSongBoundary(String name) => name == 'new_song' || name == 'ns';
@@ -819,9 +877,9 @@ class _StartKind {
   final String? customKind;
 }
 
-/// Whether a section of [kind] has a body that is captured verbatim —
-/// no inline tokenization, and no directive recognition beyond its own
-/// `end_of_X` (Song.pm:622, Song.pm:631).
+/// Whether a section of [kind] has a body that is captured verbatim, without
+/// inline tokenization. In all of them but a grid, no directive is recognised
+/// beyond their own `end_of_X` either, see [_isTextKind].
 bool _isVerbatimKind(SectionKind kind) =>
     kind == SectionKind.tab ||
     kind == SectionKind.grid ||
@@ -976,6 +1034,7 @@ class _OpenSection {
     this.notesMode = false,
     this.altBrackets,
     this.isSelectorSuppressed = false,
+    this.gridShape,
   });
 
   final SectionKind kind;
@@ -986,27 +1045,33 @@ class _OpenSection {
   final bool notesMode;
   final _AltBrackets? altBrackets;
   final bool isSelectorSuppressed;
+  final GridShape? gridShape;
   final List<Line> _lines = [];
 
-  bool get isVerbatim => _isVerbatimKind(kind);
-
   void addLine(RawLine line) {
-    if (isVerbatim) {
-      // Verbatim bodies are handed to a delegate untouched, so the
-      // alternate bracket pair is deliberately *not* rewritten here.
-      _lines.add(Line.verbatim(verbatim: line.text, span: line.span));
-    } else {
-      final brackets = altBrackets;
-      final source = brackets == null
-          ? line
-          : RawLine(number: line.number, text: brackets.apply(line.text));
-      _lines.add(
-        Line(
-          tokens: tokenizeInline(source, notesMode: notesMode),
-          span: line.span,
-        ),
-      );
-    }
+    _lines.add(
+      _isVerbatimKind(kind)
+          // Verbatim bodies are handed to a delegate untouched, so the
+          // alternate bracket pair is deliberately *not* rewritten here.
+          ? Line.verbatim(
+              verbatim: line.text,
+              span: line.span,
+              grid: kind == SectionKind.grid
+                  ? parseGridLine(_withBrackets(line), notesMode: notesMode)
+                  : null,
+            )
+          : Line(
+              tokens: tokenizeInline(_withBrackets(line), notesMode: notesMode),
+              span: line.span,
+            ),
+    );
+  }
+
+  /// [line] with the alternate chord brackets as `[` and `]`.
+  RawLine _withBrackets(RawLine line) {
+    final brackets = altBrackets;
+    if (brackets == null) return line;
+    return RawLine(number: line.number, text: brackets.apply(line.text));
   }
 
   /// The tokens of the line that was added last.
@@ -1086,6 +1151,7 @@ class _OpenSection {
       customKind: customKind,
       attributes: attributes,
       isSelectorSuppressed: isSelectorSuppressed,
+      gridShape: gridShape,
       lines: List.unmodifiable(_lines),
       span: SourceSpan(
         line: startSpan.line,

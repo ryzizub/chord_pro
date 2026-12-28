@@ -18,6 +18,13 @@ library;
 import 'package:chord_pro/chord_pro.dart';
 import 'package:test/test.dart';
 
+List<GridToken> _gridTokens(String line) =>
+    parseGridLine(RawLine(number: 1, text: line)).tokens;
+
+List<List<GridCellPart>> _gridCells(String line) => [
+      for (final cell in _gridTokens(line).whereType<GridCell>()) cell.parts,
+    ];
+
 void main() {
   _sourceGrammar();
   _chordGrammar();
@@ -765,35 +772,92 @@ real chorus
       expect(g.gridAttributes?.cc, 'grid');
     });
 
-    test(
-      '[§6.4d] a grid without a shape takes the preceding shape',
-      () {
-        fail('Section does not expose the shape in force.');
-      },
-      skip: 'AUDIT: the shape of a grid is not carried over. '
-          'Recorded in doc/reference/limitations.md.',
-    );
+    test('[§6.4d] a grid without a shape takes the preceding shape', () {
+      final s = ChordPro.parseSong(
+        '{sog}\n| . |\n{eog}\n{sog: 0+2x4+1}\n| . |\n{eog}\n'
+        '{sog}\n| . |\n{eog}',
+      );
+      const written = GridShape(measures: 2, beats: 4, rightMargin: 1);
+      expect(
+        s.sections.map((section) => section.gridShape),
+        [GridShape.standard, written, written],
+      );
+    });
 
-    test(
-      '[§6.4-grid.tokens] grid body tokens are surfaced individually',
-      () {
-        // Spec §6.4 lists the grid body vocabulary: chord symbols, `.`
-        // (empty cell), `/` (play here), `~` (multiple chords per cell),
-        // bar symbols, volta markers, `%`/`%%` repeats and the 6.080 strum
-        // indicators. A conforming parser hands these to the renderer as
-        // tokens.
-        final s = ChordPro.parseSong(
-          '{start_of_grid: 4x4}\n| C . / | G ~ Am |. %\n{end_of_grid}',
-        );
-        final line = s.sections.first.lines.first;
-        expect(line.kind, LineKind.structured);
-      },
-      skip: 'AUDIT: grid bodies are captured verbatim '
-          '(`Line.kind == LineKind.verbatim`), so the token vocabulary in '
-          '§6.4 is not surfaced and `Song.transposed` leaves grid chords '
-          'at their original pitch. Recorded in '
-          'doc/reference/limitations.md.',
-    );
+    test('[§6.4-grid.tokens] grid body tokens are surfaced individually', () {
+      final s = ChordPro.parseSong(
+        '{start_of_grid: 4x4}\nA | C . / | G~Am |. x\n{end_of_grid}',
+      );
+      final line = s.sections.single.lines.single;
+      expect(line.verbatim, 'A | C . / | G~Am |. x');
+      expect(line.grid?.leftMargin, hasLength(1));
+      expect(line.grid?.rightMargin, hasLength(1));
+      expect(
+        line.grid?.tokens.map((t) => t.runtimeType),
+        [GridBar, GridCell, GridCell, GridCell, GridBar, GridCell, GridBar],
+      );
+    });
+
+    test('[§6.4-grid.cells] chords, `.`, `/` and `~` in grid cells', () {
+      expect(_gridCells('| C . / G~Am |'), [
+        [GridChord(text: 'C', chord: Chord.tryParse('C'))],
+        [const GridEmpty()],
+        [const GridSlash()],
+        [
+          GridChord(text: 'G', chord: Chord.tryParse('G')),
+          GridChord(text: 'Am', chord: Chord.tryParse('Am')),
+        ],
+      ]);
+    });
+
+    test('[§6.4-grid.bars] every bar symbol of a grid', () {
+      expect(
+        _gridTokens('| || |. |: :| :|:').cast<GridBar>().map((b) => b.kind),
+        GridBarKind.values,
+      );
+    });
+
+    test('[§6.4-grid.volta] volta markers with their number', () {
+      expect(
+        _gridTokens('|1 |2 :|1 :|2 :|2>')
+            .cast<GridBar>()
+            .map((b) => (b.kind, b.volta, b.alignsVolta)),
+        [
+          (GridBarKind.single, 1, false),
+          (GridBarKind.single, 2, false),
+          (GridBarKind.repeatEnd, 1, false),
+          (GridBarKind.repeatEnd, 2, false),
+          (GridBarKind.repeatEnd, 2, true),
+        ],
+      );
+    });
+
+    test('[§6.4-grid.repeat] `%` and `%%` repeat one and two measures', () {
+      expect(
+        _gridTokens('| % . | %% . |')
+            .whereType<GridRepeat>()
+            .map((r) => r.measures),
+        [1, 2],
+      );
+    });
+
+    test('[§6.4-grid.strum] `S` and `s` make a strum line', () {
+      GridStrum? strum(String line) =>
+          parseGridLine(RawLine(number: 1, text: line)).strum;
+      expect(strum('|S dn |'), GridStrum.withBars);
+      expect(strum('|s dn |'), GridStrum.withoutBars);
+      expect(strum('| dn |'), isNull);
+    });
+
+    test('[§6.4-grid.strum-marks] strum pseudo-chords of a strum line', () {
+      const marks = 'u up u+ ua ua+ ux ux+ us us+ '
+          'd dn d+ da da+ dx dx+ ds ds+ x';
+      expect(
+        _gridCells('|S $marks |')
+            .map((parts) => (parts.single as GridStrumMark).text),
+        marks.split(' '),
+      );
+    });
 
     test('[§6.5-abc] `start_of_abc` body captured as verbatim section', () {
       final s = ChordPro.parseSong('{start_of_abc}\nX:1\nK:G\n{end_of_abc}');

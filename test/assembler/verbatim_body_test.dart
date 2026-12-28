@@ -42,10 +42,9 @@ void main() {
       ]);
     });
 
-    test('every verbatim environment keeps `{`-leading body lines', () {
+    test('every text environment keeps `{`-leading body lines', () {
       const environments = {
         'tab': SectionKind.tab,
-        'grid': SectionKind.grid,
         'abc': SectionKind.abc,
         'ly': SectionKind.ly,
         'svg': SectionKind.svg,

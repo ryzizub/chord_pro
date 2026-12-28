@@ -7,13 +7,10 @@
 - `copy` and `copyall` in a `{define}` are the name of the other chord. The parser has no list of known chords, so it neither copies the attributes nor reports an unknown name.
 - The parser does not know the instrument. It checks that `frets` and `fingers` of a `{define}` have the same number of positions, but not that this is the number of strings.
 - `Song.formatting` holds the values at the end of the song. A colour that applies to a few lines only, `{textcolour: red}` … `{textcolour}`, is in `Song.directives` with its position.
-- A `{start_of_grid}` without a shape has no shape values on `Section.gridAttributes`; the shape of the preceding grid is not carried over.
 - `{pagetype}` lands in `Song.directives` only — no typed access.
 - The `[^]` chord-recall operator (ChordPro 6.070, experimental) is emitted as a `ChordRecallToken` in the inline token stream; advancing the active cc-set cursor is a rendering concern.
-- `{start_of_grid}` bodies are captured verbatim, so the grid token vocabulary (`.` empty cell, `/` play-here, `~` multi-chord cell, bar and volta symbols, `%`/`%%` repeats, and the 6.080 strum indicators) is not surfaced as tokens, and `Song.transposed` leaves chords inside a grid at their original pitch. Because
-the body is verbatim, a grid line starting with `{` is body text rather than a
-directive, matching the delegated environments; the reference implementation
-reaches its generic directive branch for grid lines.
+- `Song.transposed` leaves the chords inside a `{start_of_grid}` at their original pitch. They are typed on `Line.grid`, so an app can move them itself.
+- A chord in parentheses or in markup in a cell of a grid, `(C)` or `<b>C</b>`, is a `GridChord` with its text but without a `chord`.
 - `{transpose}` does not cascade into `{start_of_abc}` bodies, which the spec says it should; ABC bodies are handed to the delegate exactly as written. Use the ABC `%%transpose` directive instead.
 - A single letter next to another word is not read as a chord, because `[A tempo]` and `[B section]` look the same. The C of `[C stop]` does not move; the parser reports `DiagnosticCode.unknownChord`. Write `[C] [*stop]` or `[C (stop)]`.
 - A bracket is left as written and reported when only some of its chords can be read, because a transposition would move only those: `[D/F#G]`, `[Am riff!G7]`. So is one where a chord name is also a word (`[Bb Es hold]`, `[Go to Am]`), or where a single letter next to a word may be a label (`[Verse A: Am F]`, `[E-Bow Hm]`, `[Am C riff]`). Punctuation keeps them apart: `[Intro: G Am C]` moves. A number is no such letter: `[Verse 1 Am]` moves too. A label in parentheses after a chord does move, `[Am (A part)]` to `[Bm (B part)]`, because it looks like `[Am (or C)]`. Write `[Am] [*A part]`. A chord that runs into a word, such as the `Amriff` of `[Amriff G7]`, is taken for a word.

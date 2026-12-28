@@ -17,6 +17,7 @@ record, and the old one's status points at it; records are never deleted.
 | [0010](0010-name-transposed-chords-by-key.md) | Transposed chords are named by their key | Accepted |
 | [0011](0011-song-boundary-ends-any-environment.md) | A song boundary ends any open environment | Accepted |
 | [0012](0012-selectors-applied-at-the-directive.md) | Selectors are applied where the directive stands | Accepted |
+| [0013](0013-grid-lines-as-typed-tokens.md) | Grid lines are typed tokens next to their text | Accepted |
 
 Template:
 

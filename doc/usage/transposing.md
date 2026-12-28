@@ -37,7 +37,7 @@ Chord.tryParse('Eb')!.transpose(7, key: 'C'); // Bb
 
 Chords in comments, in markup and in `{define: [C]}` move too. A bracket that is no chord, such as `[Chorus]` or `[D.C.]`, stays as written.
 
-Nashville and Roman chords already abstract over key, so they pass through unchanged. Chords inside verbatim bodies — `tab`, `grid`, `abc` and the other delegated environments — are not transposed; see [known limitations](../reference/limitations.md).
+Nashville and Roman chords already abstract over key, so they pass through unchanged. Chords in a `grid` and in the verbatim bodies — `tab`, `abc` and the other delegated environments — are not transposed; see [known limitations](../reference/limitations.md).
 
 ## Key, capo and transposition at a line
 

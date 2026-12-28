@@ -548,6 +548,7 @@ Section _transposeSection(Section section, _MoveChord move) => Section(
       isChorusRecall: section.isChorusRecall,
       isSelectorSuppressed: section.isSelectorSuppressed,
       attributes: section.attributes,
+      gridShape: section.gridShape,
       span: section.span,
       lines: List.unmodifiable(
         section.lines.map((line) => _transposeLine(line, move)),

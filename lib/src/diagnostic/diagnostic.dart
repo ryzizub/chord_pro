@@ -58,7 +58,8 @@ enum DiagnosticCode {
   emptyMeta,
 
   /// A metadata directive that requires a whole number got something
-  /// else (for example `{capo: high}`).
+  /// else (for example `{capo: high}`), or the shape of a grid is zero
+  /// (`{start_of_grid: 0}`).
   invalidNumericValue,
 }
 

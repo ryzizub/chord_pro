@@ -42,6 +42,39 @@ for (final section in song.sections) {
 }
 ```
 
+## Read a grid
+
+A line of a `{start_of_grid}` has its bar lines and cells on `Line.grid`:
+
+```dart
+void printGridLine(GridLine grid) {
+  for (final token in grid.tokens) {
+    switch (token) {
+      case GridBar(:final kind, :final volta):
+        print('bar $kind ${volta ?? ''}'); // |  ||  |.  |:  :|  :|:  |1
+      case GridRepeat(:final measures):
+        print('repeat $measures'); // % is 1, %% is 2
+      case GridCell(:final parts): // C~G has two parts
+        for (final part in parts) {
+          switch (part) {
+            case GridChord(:final text, :final chord):
+              print('chord $text ${chord?.root}');
+            case GridStrumMark(:final direction):
+              print('strum $direction');
+            case GridSlash() || GridEmpty():
+              print(part);
+          }
+        }
+    }
+  }
+}
+```
+
+- `grid.leftMargin` and `grid.rightMargin` are the text and chords beside the bar lines, as inline tokens.
+- `grid.strum` is set on a strum line.
+- `section.gridShape` says how many cells the grid has, and how many of them each margin takes.
+- `parseGridLine` reads one line without a song.
+
 ## Read the diagnostics
 
 ```dart

@@ -166,5 +166,5 @@ class _CcDecoded {
 /// The digits are limited, so that every number fits an [int].
 final RegExp _shapeRe = RegExp(
   r'^(?:(\d{1,9})\+)?(\d{1,9})(?:x(\d{1,9}))?(?:\+(\d{1,9}))?'
-  r'(?:[:\s](.*))?$',
+  r'(?:[:\s+](.*))?$',
 );

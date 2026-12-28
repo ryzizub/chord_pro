@@ -9,6 +9,7 @@ library;
 export 'src/ast/diagrams_setting.dart' show DiagramsPosition, DiagramsSetting;
 export 'src/ast/formatting.dart' show FormattingProps, FormattingSettings;
 export 'src/ast/grid_attributes.dart' show GridAttributes;
+export 'src/ast/grid_shape.dart' show GridShape;
 export 'src/ast/line.dart' show CommentStyle, LayoutBreak, Line, LineKind;
 export 'src/ast/metadata.dart' show Metadata;
 export 'src/ast/section.dart' show Section, SectionKind;
@@ -30,6 +31,22 @@ export 'src/directive/directive_parser.dart'
     show DirectiveMatch, parseDirectiveAt, parseDirectiveLine;
 export 'src/directive/image_directive.dart'
     show ImageAnchor, ImageDirective, parseImageDirective;
+export 'src/grid/grid_line.dart'
+    show
+        GridBar,
+        GridBarKind,
+        GridCell,
+        GridCellPart,
+        GridChord,
+        GridEmpty,
+        GridLine,
+        GridRepeat,
+        GridSlash,
+        GridStrum,
+        GridStrumMark,
+        GridToken,
+        StrumDirection;
+export 'src/grid/grid_parser.dart' show parseGridLine;
 export 'src/inline/inline_token.dart'
     show
         AnnotationToken,
