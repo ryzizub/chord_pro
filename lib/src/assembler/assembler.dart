@@ -1286,9 +1286,10 @@ String _applyPreprocessors(String source, List<Preprocessor> preprocessors) {
   return result.toString();
 }
 
-/// The name and the selector of a directive after its `{`. Spaces and colons
-/// may stand before them (Song.pm:1519).
-final RegExp _directiveHead = RegExp(r'[:\s]*[^:\s}]+');
+/// The name and the selector of a directive after its `{`, with the colon that
+/// separates them from the value. Spaces and colons may stand before them
+/// (Song.pm:1519).
+final RegExp _directiveHead = RegExp(r'[:\s]*[^:\s}]+(?:\s*:)?');
 
 /// The name in a cell `[C]` of a grid.
 final RegExp _bracketedName = RegExp(r'^\[(.+)\]$');

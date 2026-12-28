@@ -67,6 +67,130 @@ void main() {
     });
   });
 
+  group('a space before the colon of a directive', () {
+    // chordpro-cheat_sheet: "Arguments to directives may be separated by a
+    // colon : and/or whitespace."
+    const source = '''
+{title : My Song}
+{subtitle : Sub}
+{sorttitle : Song, My}
+{artist : Ann; Bob}
+{meta : composer Cid}
+{key : G}
+{key-guitar : A}
+{capo : 2}
+{tempo : 120}
+{time : 3/4}
+{year : 1900}
+{duration : 3:20}
+{tag : folk}
+{mood : calm}
+{columns : 2}
+{titles : center}
+{diagrams : off}
+{textfont : Serif 12}
+{textcolour : red}
+{define : Am frets x 0 2 2 1 0}
+{chord : Am}
+{image : src="a.png" width=100}
+{comment : Slow [C]}
+{ci : soft}
+{highlight : loud}
+{start_of_verse : Verse 1}
+[G]one {c : inline} [Eb]two
+{end_of_verse}
+{soc : label="Refrain"}
+[C]three
+{eoc}
+{transpose : 2}
+{chorus : Again}
+{start_of_solo : Solo}
+[D]four
+{end_of_solo}
+{sog : 1+4x2+1 Intro}
+A | C . G . | F . C . |
+{eog}
+{start_of_abc : label="Tune"}
+X:1
+{end_of_abc}
+{new_song : toc=no}
+{t : Two}
+''';
+
+    // The same song in the usual form. Every value stands in the same column,
+    // so the two results are equal as a whole.
+    final usual = source.replaceAll(' : ', ':  ');
+
+    test('reads the song like the usual form', () {
+      for (final selectors in [
+        const <String>{},
+        {'guitar'},
+      ]) {
+        final result = ChordPro.parse(source, selectors: selectors);
+        final expected = ChordPro.parse(usual, selectors: selectors);
+        expect(result.diagnostics, isEmpty);
+        expect(result.songs, equals(expected.songs));
+      }
+    });
+
+    test('has no colon in any value', () {
+      final song = ChordPro.parse(source).songs.first;
+      final metadata = song.metadata;
+      expect(metadata.titles, equals(['My Song']));
+      expect(metadata.subtitles, equals(['Sub']));
+      expect(metadata.artists, equals(['Ann', 'Bob']));
+      expect(metadata.composers, equals(['Cid']));
+      expect(metadata.keys, equals(['G']));
+      expect(metadata.capo, equals(2));
+      expect(metadata.year, equals(1900));
+      expect(metadata.columns, equals(2));
+      expect(metadata.transpose, equals(2));
+      expect(
+        metadata.other,
+        equals({
+          'mood': ['calm'],
+        }),
+      );
+      expect(song.formatting.forTarget('text').font, equals('Serif'));
+      expect(song.formatting.forTarget('text').colour, equals('red'));
+      expect(song.chordDefinitions.single.name, equals('Am'));
+      expect(
+        song.sections.map((section) => section.label).nonNulls,
+        equals(['Verse 1', 'Refrain', 'Again', 'Solo', 'Intro', 'Tune']),
+      );
+    });
+
+    test('names the chords of a transposition by the key', () {
+      final song = ChordPro.parseSong('{key : G}\n[G]a [C]b').transposed(1);
+      expect(song.metadata.key, equals('Ab'));
+      expect(
+        song.sections.single.lines.single.tokens
+            .whereType<ChordToken>()
+            .map((token) => token.raw),
+        equals(['Ab', 'Db']),
+      );
+    });
+
+    test('applies a {transpose} from its line on', () {
+      final song = ChordPro.parseSong('[C]a\n{transpose : 2}\n[C]b').resolved();
+      expect(
+        [
+          for (final line in song.sections.single.lines)
+            for (final token in line.tokens.whereType<ChordToken>()) token.raw,
+        ],
+        equals(['C', 'D']),
+      );
+    });
+
+    test('ends a text section', () {
+      final song = ChordPro.parseSong('{sot}\ne|--3--|\n{eot :}\n[C]after');
+      expect(
+        song.sections.map((section) => section.kind),
+        equals([SectionKind.tab, SectionKind.loose]),
+      );
+    });
+  });
+
   group('ChordPro.parse', () {
     test('returns a single (empty) song for empty input', () {
       final result = ChordPro.parse('');

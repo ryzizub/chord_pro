@@ -112,12 +112,17 @@ _Parsed? _parseInner(String inner) {
     head = inner.trim();
   } else {
     head = inner.substring(0, splitAt).trim();
-    final isColon = inner.codeUnitAt(splitAt) == 0x3A;
-    value = inner.substring(splitAt + (isColon ? 1 : 0)).trim();
+    value = inner.substring(splitAt).replaceFirst(_separator, '').trim();
   }
   if (head.isEmpty) return null;
   return _splitSelector(head, value);
 }
+
+/// What stands between the name of a directive and its value: "a colon :
+/// and/or whitespace". A second colon belongs to the value, so `{c: :)}` has
+/// the value `:)`.
+/// Spec: https://www.chordpro.org/chordpro/chordpro-directives/
+final RegExp _separator = RegExp(r'^\s*:?');
 
 /// Index of the first `:`, space or tab in [inner], or -1 if none.
 int _findHeadEnd(String inner) {

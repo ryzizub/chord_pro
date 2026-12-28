@@ -18,7 +18,7 @@ import 'package:chord_pro/src/source/source_span.dart';
 ///  - everything else → [TextToken]
 ///
 /// Backslash escapes (`\[`, `\]`, `\{`, `\}`, `\\`) are honoured and
-/// unescaped in the emitted [TextToken]s.
+/// unescaped in the emitted [TextToken]s. Any other backslash is text.
 ///
 /// When [notesMode] is `true`, lowercase `a`–`g` are accepted as letter
 /// chord roots inside `[…]` brackets (mirrors the `settings.notes` config).
@@ -65,8 +65,7 @@ List<InlineToken> _tokenize(
 
   var i = start;
   while (i < text.length) {
-    if (text.codeUnitAt(i) == 0x5C && i + 1 < text.length) {
-      // Backslash escape.
+    if (_isEscapeAt(text, i)) {
       pending.write(i, text.codeUnitAt(i + 1));
       i += 2;
       continue;
@@ -91,6 +90,12 @@ List<InlineToken> _tokenize(
   pending.flushInto(out, i);
   return List.unmodifiable(out);
 }
+
+/// Whether a backslash at [index] of [text] escapes the character after it.
+bool _isEscapeAt(String text, int index) =>
+    text.codeUnitAt(index) == 0x5C &&
+    index + 1 < text.length &&
+    r'[]{}\'.contains(text[index + 1]);
 
 /// Literal text gathered between markup, emitted as one [TextToken].
 class _PendingText {

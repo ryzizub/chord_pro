@@ -14,7 +14,7 @@ The parser is more lenient than the published spec in a few places. Each extensi
 | `C7(b9)`, `CM7`, `C7M`, `CΔ7`, `C7+5`, `C*` | —        | Extensions beyond the built-in list of the reference, as long as each word in them belongs to a chord name (`maj`, `sus`, `add`, `omit`, `alt`, …). |
 | `{key: A minor}`, `{key: D dorian}`, `{key: Es-Dur}`, `{key: C/Am}`, `{key: Cb}` | `{key: Am}` | Other ways to name a key. The reference reports an invalid key and ignores the directive. |
 | `NC`, `N.C.`, `N.C`             | —                    | No-chord markers; spec is silent.                      |
-| Backslash escapes inside lyrics | —                    | Escape `[`, `]`, `{`, `}`, `\` inside lyric lines and comments. |
+| Backslash escapes inside lyrics | —                    | Escape `[`, `]`, `{`, `}`, `\` inside lyric lines and comments. Any other backslash is text, as in `AC\DC`. |
 | `[G C]`, `[C-G]`, `[Am riff]`, `[G (hold)]` | `[G] [C]`, `[Am] [*riff]` | Several chords or a remark in one bracket. The reference reads no chord in them, and moves only the first one. |
 | Mid-lyric `{…}` directives      | —                    | Spec requires directives to occupy a whole line. A line that starts with `{` and ends with `}` is one directive, as in the spec. |
 | `{name-!sel}`, `{name+sel}`     | `{name-sel!}`        | Legacy negative-selector forms; new files use the spec form. |
@@ -46,6 +46,8 @@ The parser is more lenient than the published spec in a few places. Each extensi
 
 Checked against ChordPro 6.111.1.
 
+- **A space before the colon**, as in `{title : A}`, belongs to the separator in every directive, as the page says. The reference reads it so only in metadata other than `{title}` and `{subtitle}`. Elsewhere it keeps the colon: the title is `: A`.
+- **A colon that starts a value** stays in it: `{artist: :A}` is `:A`. The reference drops it in metadata other than `{title}` and `{subtitle}`.
 - **Words are never transposed.** The reference reads `[Chorus]` as no chord, but transposes it to `[Dhorus]` all the same, because it accepts any extension while it transposes. Here a word stays as written.
 - **Chords are named by the key of the song.** From C to F, `Eb` is `Ab` and `E/G#` is `A/C#`. The page of `{transpose}` asks for sharps on the way up and flats on the way down, so the reference gives `G#`. Here that rule only applies to a song without a `{key}`.
 - **A written key keeps its name while the song does not move**, also after full octaves: `{key: D#}` stays `D#` and `{key: Ebm}` stays `Ebm`. The reference changes them to `Eb` and `D#m` at once. `forceCommonKeys: true` does so for a key with more than six accidentals.

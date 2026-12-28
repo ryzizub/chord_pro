@@ -1,3 +1,16 @@
+## Unreleased
+
+### Fixed
+
+* A space before the colon of a directive no longer puts the colon into the
+  value: `{artist : Ann}` is `Ann`, not `: Ann`. `{key : G}`, `{capo : 2}`,
+  `{tempo : 120}` and `{transpose : 2}` are read now instead of being reported,
+  and labels, comments, fonts and `{columns : 2}` are right too. A value may
+  still start with a colon: `{c: :)}`.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-directives/>
+* A backslash in lyrics and in `Line.tokens` of a comment is no longer lost:
+  `AC\DC` stays `AC\DC`. Only `\[`, `\]`, `\{`, `\}` and `\\` are escapes.
+
 ## 0.10.0
 
 The parser is compared with ChordPro 6.111.1 area by area. A transposed song
