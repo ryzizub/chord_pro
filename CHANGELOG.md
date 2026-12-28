@@ -1,4 +1,9 @@
-## Unreleased
+## 0.10.0
+
+The parser is compared with ChordPro 6.111.1 area by area. A transposed song
+names its chords and its key as a musician expects, `Song.resolved()` applies
+each `{transpose}` from the point where it stands, and a grid has typed values
+whose chords move with the song.
 
 ### Breaking
 
