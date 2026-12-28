@@ -25,6 +25,49 @@ void main() {
       expect(d.value, 'artist Bob Dylan');
     });
 
+    test('reads a space before the colon as part of the separator', () {
+      // chordpro-cheat_sheet: "Arguments to directives may be separated by a
+      // colon : and/or whitespace."
+      for (final source in [
+        '{key : G}',
+        '{key :G}',
+        '{key  :  G}',
+        '{key\t:\tG}',
+      ]) {
+        final d = parseDirectiveLine(_line(source))!;
+        expect((d.name, d.value), equals(('key', 'G')), reason: source);
+      }
+    });
+
+    test('reads a space before the colon after a selector', () {
+      final d = parseDirectiveLine(_line('{key-guitar! : G}'))!;
+      expect(d.name, equals('key'));
+      expect(d.selector, equals('guitar'));
+      expect(d.polarity, equals(Polarity.negative));
+      expect(d.value, equals('G'));
+    });
+
+    test('keeps a colon that starts the value', () {
+      for (final (source, value) in [
+        ('{c: :) smile}', ':) smile'),
+        ('{c : :) smile}', ':) smile'),
+        ('{c::) smile}', ':) smile'),
+        ('{c: : x}', ': x'),
+        ('{c: :}', ':'),
+        ('{c a : b}', 'a : b'),
+        ('{c : a : b}', 'a : b'),
+      ]) {
+        final d = parseDirectiveLine(_line(source))!;
+        expect((d.name, d.value), equals(('c', value)), reason: source);
+      }
+    });
+
+    test('has an empty value after a separator alone', () {
+      for (final source in ['{soc:}', '{soc }', '{soc :}', '{soc : }']) {
+        expect(parseDirectiveLine(_line(source))!.value, '', reason: source);
+      }
+    });
+
     test('lowercases name', () {
       final d = parseDirectiveLine(_line('{Title: X}'))!;
       expect(d.name, 'title');

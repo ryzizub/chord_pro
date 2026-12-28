@@ -85,6 +85,32 @@ void main() {
       expect((tokens.single as TextToken).text, 'literal [G] and {x}');
     });
 
+    test('keeps a backslash before any other character', () {
+      // The format has only `\` at the end of a line and before `u`.
+      const source = r'AC\DC \_o_/ C:\new \"so\" \%{x} \| end\';
+      final tokens = tokenizeInline(_line(source));
+      expect((tokens.single as TextToken).text, equals(source));
+    });
+
+    test('reads the markup after a backslash that escapes nothing', () {
+      final tokens = tokenizeInline(_line(r'a\b[C]c\\[G]d\ [D]'));
+      expect(
+        [
+          for (final token in tokens)
+            switch (token) {
+              TextToken(:final text) => text,
+              ChordToken(:final raw) => '<$raw>',
+              _ => '?',
+            },
+        ],
+        equals([r'a\b', '<C>', r'c\', '<G>', r'd\ ', '<D>']),
+      );
+      expect(
+        tokens.map((token) => token.span.column),
+        equals([1, 4, 7, 10, 13, 16]),
+      );
+    });
+
     test('unparseable chord keeps raw, chord is null', () {
       final tokens = tokenizeInline(_line('[???]'));
       final chord = tokens.single as ChordToken;

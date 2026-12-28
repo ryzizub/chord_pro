@@ -154,6 +154,14 @@ void _sourceGrammar() {
       final s = ChordPro.parseSong('{comment: a } b}');
       expect(s.sections.single.lines.single.comment, 'a } b');
     });
+
+    test('[§1.7f] a colon and/or whitespace separates the arguments', () {
+      for (final source in ['{key:G}', '{key: G}', '{key G}', '{key : G}']) {
+        final result = ChordPro.parse(source);
+        expect(result.diagnostics, isEmpty, reason: source);
+        expect(result.songs.single.metadata.key, 'G', reason: source);
+      }
+    });
   });
 }
 

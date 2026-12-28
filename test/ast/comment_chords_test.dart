@@ -62,9 +62,30 @@ void main() {
       }
     });
 
+    test('has the columns of a value around a space and a colon', () {
+      for (final (source, comment, column) in [
+        ('{c : [C]}', '[C]', 6),
+        ('{c: :}', ':', 5),
+        ('{c : :}', ':', 6),
+        ('{c: :) a}', ':) a', 5),
+      ]) {
+        final line = _comment(source);
+        expect(line.comment, equals(comment), reason: source);
+        expect(line.tokens.single.span.column, column, reason: source);
+      }
+    });
+
     test('is one text when there is no chord', () {
       final tokens = _comment('{highlight: Slowly}').tokens;
       expect((tokens.single as TextToken).text, equals('Slowly'));
+    });
+
+    test('keeps a backslash that escapes nothing', () {
+      final line = _comment(r'{comment: AC\DC [C] \[x\]}');
+      expect(
+        line.tokens.whereType<TextToken>().map((token) => token.text),
+        equals([r'AC\DC ', ' [x]']),
+      );
     });
 
     test('has no directives and keeps a substitution as text', () {

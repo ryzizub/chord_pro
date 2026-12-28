@@ -82,6 +82,7 @@ Legend:
 - [x] `{` … `}` is a directive. (intro)
 - [x] Spec assumes a directive occupies its own line (intro: "Directive lines"). README marks mid-lyric `{…}` as a parser-specific lenience.
 - [x] A directive line starts with `{` and ends with `}`, so the directive runs to the last `}` on its line and its value may contain a `}`. (intro, verbatim: "lines that start with `{` and end with `}`"; `Song.pm:770`)
+- [x] A colon and/or whitespace separates the name of a directive from its arguments: `{key: G}`, `{key G}` and `{key : G}` are the same. (chordpro-directives, verbatim: "the arguments are separated from the directive name by a colon `:` and/or whitespace"; cheat_sheet: "Arguments to directives may be separated by a colon `:` and/or whitespace")
 
 ### 1.8 Key/value semantics (key_value_pairs)
 
