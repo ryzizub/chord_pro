@@ -82,6 +82,14 @@
 * `ChordDefinition.format` has no backslash before `%{…}` any more:
   `format "\%{root}"` gives `%{root}`. Remove your own unescaping.
   Spec: <https://www.chordpro.org/chordpro/directives-define/>
+* A font with a size, `{textfont: sans 13}`, sets both in
+  `Song.formatting`: `font` is `sans` and `size` is `13`. `font` was the
+  whole value; read the size from `size`.
+  Spec: <https://www.chordpro.org/chordpro/directives-props_text_legacy/>
+* `{textfont}`, `{textsize}` and `{textcolour}` set the chorus too, so
+  `Song.formatting` has these values for `chorus`. To give the chorus its
+  own value, write `{choruscolour: …}` after `{textcolour: …}`.
+  Spec: <https://www.chordpro.org/chordpro/directives-props_chorus_legacy/>
 
 ### New
 
@@ -179,6 +187,10 @@
 * In a `{define}`, a backslash gives the character after it and quotes work
   inside a word too: `format "a \"b\""` is `a "b"`.
   Spec: <https://www.chordpro.org/chordpro/directives-define/>
+* A formatting directive without a value, such as `{textcolour}`, goes back
+  to the previous value. `Song.formatting` kept the last colour of a song
+  that had gone back to its default.
+  Spec: <https://www.chordpro.org/chordpro/directives-props_text_legacy/>
 * A number that is too big for an `int`, as in
   `{transpose: 99999999999999999999}` or in the shape of a grid, no longer
   throws a `FormatException`.

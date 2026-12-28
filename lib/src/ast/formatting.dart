@@ -7,7 +7,8 @@ class FormattingProps {
   /// Creates a new [FormattingProps].
   const FormattingProps({this.font, this.size, this.colour});
 
-  /// Font family.
+  /// Font family with its style and weight, e.g. `"arial bold"`. A size
+  /// after it (`{chordfont: arial bold 14}`) is in [size].
   final String? font;
 
   /// Size; preserved as-is (e.g. `"12"`, `"120%"`, `"14pt"`).
@@ -18,15 +19,6 @@ class FormattingProps {
 
   /// Whether nothing has been set.
   bool get isEmpty => font == null && size == null && colour == null;
-
-  FormattingProps _withFont(String? value) =>
-      FormattingProps(font: value, size: size, colour: colour);
-
-  FormattingProps _withSize(String? value) =>
-      FormattingProps(font: font, size: value, colour: colour);
-
-  FormattingProps _withColour(String? value) =>
-      FormattingProps(font: font, size: size, colour: value);
 
   @override
   bool operator ==(Object other) =>
@@ -42,6 +34,10 @@ class FormattingProps {
 
 /// Document-wide formatting settings collected from font/size/colour
 /// directives such as `{chordfont}`, `{textsize}`, `{titlecolour}`.
+///
+/// Such a directive changes what follows it, and one without a value goes
+/// back to the previous value. The settings are those at the end of the
+/// song; the directives with their positions are in `Song.directives`.
 class FormattingSettings {
   /// Creates a new [FormattingSettings].
   const FormattingSettings({this.byTarget = const {}});
@@ -126,24 +122,82 @@ FormattingSettings reduceFormatting(
   Iterable<Directive> directives, {
   Set<String> includeSelected = const {},
 }) {
-  final byTarget = <String, FormattingProps>{};
+  final values = <String, _FormattingValues>{};
   for (final d in directives) {
-    if (d.value == null) continue;
-    if (d.selector != null) {
-      final active = includeSelected.contains(d.selector);
-      // A selector always comes with a positive or negative polarity.
-      final applies = d.polarity == Polarity.negative ? !active : active;
-      if (!applies) continue;
-    }
     final match = matchFormattingDirective(d.name);
-    if (match == null) continue;
-    final current = byTarget[match.target] ?? const FormattingProps();
-    byTarget[match.target] = switch (match.property) {
-      'font' => current._withFont(d.value),
-      'size' => current._withSize(d.value),
-      'colour' => current._withColour(d.value),
-      _ => current,
-    };
+    if (match == null || !_applies(d, includeSelected)) continue;
+    for (final target in _affectedTargets(match.target)) {
+      values
+          .putIfAbsent(target, _FormattingValues.new)
+          .apply(match.property, d.value ?? '');
+    }
   }
-  return FormattingSettings(byTarget: Map.unmodifiable(byTarget));
+  return FormattingSettings(
+    byTarget: Map.unmodifiable({
+      for (final MapEntry(:key, :value) in values.entries)
+        if (!value.current.isEmpty) key: value.current,
+    }),
+  );
 }
+
+bool _applies(Directive directive, Set<String> selectors) {
+  if (directive.selector == null) return true;
+  final active = selectors.contains(directive.selector);
+  // A selector always comes with a positive or negative polarity.
+  return directive.polarity == Polarity.negative ? !active : active;
+}
+
+/// "The chorus properties depend on the text settings"
+/// (https://www.chordpro.org/chordpro/directives-props_chorus_legacy/).
+List<String> _affectedTargets(String target) =>
+    target == 'text' ? const ['text', 'chorus'] : [target];
+
+/// The values that one target got so far. An empty directive takes the last
+/// one back: "back to the previous (or default) value"
+/// (https://www.chordpro.org/chordpro/directives-props_text_legacy/).
+class _FormattingValues {
+  final List<({String family, String? size})> _fonts = [];
+  final List<String> _sizes = [];
+  final List<String> _colours = [];
+
+  FormattingProps get current => FormattingProps(
+        font: _fonts.lastOrNull?.family,
+        size: _sizes.lastOrNull,
+        colour: _colours.lastOrNull,
+      );
+
+  void apply(String property, String value) {
+    switch (property) {
+      case 'font':
+        _applyFont(value);
+      case 'size':
+        _applyTo(_sizes, value);
+      case 'colour':
+        _applyTo(_colours, value);
+    }
+  }
+
+  /// "`{textfont: sans 13}` sets both the font family and the size", and
+  /// taking it back takes back both (Song.pm:2552).
+  void _applyFont(String value) {
+    if (value.isEmpty) {
+      if (_fonts.isEmpty) return;
+      if (_fonts.removeLast().size != null) _applyTo(_sizes, '');
+      return;
+    }
+    final match = _fontWithSizeRe.firstMatch(value);
+    final size = match?.group(2);
+    _fonts.add((family: match?.group(1) ?? value, size: size));
+    if (size != null) _sizes.add(size);
+  }
+
+  static void _applyTo(List<String> values, String value) {
+    if (value.isNotEmpty) {
+      values.add(value);
+    } else if (values.isNotEmpty) {
+      values.removeLast();
+    }
+  }
+}
+
+final RegExp _fontWithSizeRe = RegExp(r'^(.*\S)\s+(\d+(?:\.\d+)?)$');

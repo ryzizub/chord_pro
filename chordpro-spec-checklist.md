@@ -538,7 +538,7 @@ Common shape: `{<name>: <value>}` with empty value `{<name>}` resetting. (props_
 
 Value rules:
 
-- [ ] Empty value `{<name>}` resets to the previous (or default) value. (props_text_legacy, verbatim: "back to the previous (or default) value")
+- [x] Empty value `{<name>}` resets to the previous (or default) value. (props_text_legacy, verbatim: "back to the previous (or default) value")
 - [x] `*font` — one of: (a) a built-in font name, (b) a path to a TTF/OTF file, or (c) a description string `"family [style] [weight] [size]"` (e.g. `"arial bold 14"`). (chordpro-fonts)
 - [x] `*size` — number (`12`, `10.5`) or percentage (`120%`). (props_chord_legacy)
 - [x] `*colour` — known colour name OR `#RRGGBB`. (props_chord_legacy)
