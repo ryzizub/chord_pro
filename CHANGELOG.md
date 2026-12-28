@@ -91,15 +91,21 @@
   own value, write `{choruscolour: …}` after `{textcolour: …}`.
   Spec: <https://www.chordpro.org/chordpro/directives-props_chorus_legacy/>
 * A selector is also active when it names a metadata item that was declared
-  before the directive with a value that is not empty, `0`, `false` or
-  `null`. `{comment-artist: …}` after `{artist: X}` was hidden and is now a
-  line, and `{start_of_verse-artist}` is no longer suppressed. If you use
-  such a name for an instrument or a user, rename the selector.
+  before the directive. An empty value, `0`, `false`, `null`, `no`, `none`
+  and `off` do not count. `{comment-artist: …}` after `{artist: X}` was
+  hidden and is now a line, and `{start_of_verse-artist}` is no longer
+  suppressed. If you use such a name for an instrument or a user, rename the
+  selector.
   Spec: <https://www.chordpro.org/chordpro/chordpro-directives/>
 * A line in a `{start_of_grid}` that starts with `{` and ends with `}` is a
   directive and no longer text. `{comment: twice}` is a comment line,
   `{key: D}` changes the key and `{start_of_verse}` starts a verse. Handle
   the other values of `Line.kind` in a grid section.
+  Spec: <https://www.chordpro.org/chordpro/directives-env_grid/>
+* The chords of a grid move with the song in `Song.transposed`. The text on
+  `Line.verbatim` has the new names too: `| C . G . |` up two semitones is
+  `| D . A . |`. They used to stay at their old pitch. If you move the text of
+  a grid yourself, leave that out.
   Spec: <https://www.chordpro.org/chordpro/directives-env_grid/>
 
 ### New
@@ -133,6 +139,8 @@
   `parseGridLine` reads a single line. `Line.kind` is still
   `LineKind.verbatim` and `Line.verbatim` still has the text.
   Spec: <https://www.chordpro.org/chordpro/directives-env_grid/>
+* A name in a cell of a grid that is no chord is reported as
+  `DiagnosticCode.unknownChord`. Write `*text` for a text.
 * `Section.gridShape` is the shape that applies to a grid: its own, else that
   of the preceding grid in the song, else `1+4x4+1`.
   Spec: <https://www.chordpro.org/chordpro/directives-env_grid/>

@@ -41,8 +41,9 @@ enum DiagnosticCode {
   /// A `{key}` value is not the name of a key as ChordPro writes it.
   invalidKey,
 
-  /// A `[…]` bracket is neither a chord nor an annotation (`[Chorus]`).
-  /// Reported once for each text in a song.
+  /// A `[…]` bracket is neither a chord nor an annotation (`[Chorus]`), or a
+  /// name in a cell of a grid is no chord. Reported once for each text in a
+  /// song.
   unknownChord,
 
   /// The body of a `{define}` or `{chord}` is not a valid chord definition.

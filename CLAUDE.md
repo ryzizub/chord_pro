@@ -134,9 +134,10 @@ Stages form tiers, and a stage imports only stages in a lower tier:
 | 0 | `util`, `source` |
 | 1 | `chord`, `directive` |
 | 2 | `inline` |
-| 3 | `ast`, `diagnostic` (the data model; these two may import each other) |
-| 4 | `assembler` |
-| 5 | `lib/src/chord_pro.dart` (entry point) |
+| 3 | `grid` |
+| 4 | `ast`, `diagnostic` (the data model; these two may import each other) |
+| 5 | `assembler` |
+| 6 | `lib/src/chord_pro.dart` (entry point) |
 
 - Nothing under `lib/src/` imports the public barrel.
 - A type needed by a lower tier moves down (as `Preprocessor` moved into
@@ -153,16 +154,18 @@ In rough order of how often they bite:
   `{new_song}` and at EOF. New directive handling is a new branch in that
   loop, and order matters (`.claude/rules/assembler.md`).
 - **`Song.directives` is lossless.** Every directive lands there in source
-  order, including selector-suppressed ones. Typed views (`metadata`,
-  `formatting`) are reductions over that stream and filter selectors
-  themselves. Never drop a directive from the stream to implement a feature.
+  order, including selector-suppressed ones. The assembler decides at each
+  directive whether its selector applies (ADR 0012), and typed views
+  (`metadata`, `formatting`) are reductions over the ones that do. Never
+  drop a directive from the stream to implement a feature.
 - **Selectors gate, they do not delete.** A suppressed `{start_of_X-sel}`
   still yields a `Section` with its body, flagged `isSelectorSuppressed`;
   `Song.activeSections` is the selector-honouring view.
 - **`Section`/`Line` are a two-level IR.** `Line.kind` decides which fields
-  are populated; verbatim kinds (`tab`, `grid`, `abc`, `ly`, `svg`,
-  `textblock`, `grille`) skip inline tokenization. Content outside any
-  environment goes into a synthetic `SectionKind.loose` section.
+  are populated; verbatim kinds (`tab`, `abc`, `ly`, `svg`, `textblock`,
+  `grille`) skip tokenization. A `grid` line has its text on
+  `Line.verbatim` and its tokens on `Line.grid` (ADR 0013). Content outside
+  any environment goes into a synthetic `SectionKind.loose` section.
 - **Everything is copy-on-transform.** `Song.transposed`, `Chord.transpose`,
   `transposeRoot` return new values; nothing in the AST mutates.
 - **Config options are parameters, not globals.** A reference-implementation

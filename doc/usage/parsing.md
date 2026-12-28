@@ -72,6 +72,7 @@ void printGridLine(GridLine grid) {
 
 - `grid.leftMargin` and `grid.rightMargin` are the text and chords beside the bar lines, as inline tokens.
 - `grid.strum` is set on a strum line.
+- `GridChord.text` is what to show, also for `(C)`, `<b>C</b>` or a name that is no chord. `GridChord.chords` has every chord in it.
 - `section.gridShape` says how many cells the grid has, and how many of them each margin takes.
 - `parseGridLine` reads one line without a song.
 

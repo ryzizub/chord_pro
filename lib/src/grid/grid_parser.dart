@@ -1,4 +1,5 @@
 import 'package:chord_pro/src/chord/chord.dart';
+import 'package:chord_pro/src/chord/chord_text.dart';
 import 'package:chord_pro/src/grid/grid_line.dart';
 import 'package:chord_pro/src/inline/inline_token.dart';
 import 'package:chord_pro/src/inline/inline_tokenizer.dart';
@@ -14,8 +15,8 @@ import 'package:chord_pro/src/source/source_span.dart';
 ///  - everything else → [GridCell], whose parts a `~` separates: `.`, `/`,
 ///    a chord, and in a strum line an arrow such as `dn` or `ua+`
 ///
-/// The tokens are separated by spaces, so `|C` is no bar line but a name that
-/// is no chord. A line without a bar line is all [GridLine.leftMargin], and a
+/// The tokens are separated by spaces, so `|C` is no bar line but a cell with a
+/// chord. A line without a bar line is all [GridLine.leftMargin], and a
 /// blank line gives an empty [GridLine].
 ///
 /// When [notesMode] is `true`, lowercase `a`–`g` are chords, also `d` in a
@@ -158,8 +159,16 @@ class _GridParser {
       return GridChord(text: text.substring(1), chord: null);
     }
     final name = _bracketed.firstMatch(text)?[1] ?? text;
-    final chord = Chord.tryParse(name, notesMode: notesMode);
-    return GridChord(text: chord == null ? text : name, chord: chord);
+    final chords = [
+      for (final chord in findChords(name, notesMode: notesMode))
+        // The number in `|1,2` is that of a volta and no Nashville chord.
+        if (chord.system == ChordSystem.letter || !name.contains('|')) chord,
+    ];
+    return GridChord(
+      text: chords.isEmpty ? text : name,
+      chord: chords.length == 1 ? chords.single : null,
+      chords: List.unmodifiable(chords),
+    );
   }
 }
 
@@ -172,6 +181,12 @@ int _firstBar(String text) {
   final startsWord = pipe == 1 || text[pipe - 2].trim().isEmpty;
   return startsWord ? pipe - 1 : pipe;
 }
+
+/// The word of a grid line that starts at [index] of [text], or `null` when
+/// none does.
+String? gridWordAt(String text, int index) => index < 0 || index > text.length
+    ? null
+    : _word.matchAsPrefix(text, index)?[0];
 
 /// The index after the word that [index] stands in.
 int _wordEnd(String text, int index) {

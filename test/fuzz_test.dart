@@ -116,7 +116,9 @@ void _expectAccessorsSafe(Song song) {
   }
   // And so must the transforms.
   expect(() => song.transposed(7), returnsNormally);
-  expect(() => song.transposed(-5), returnsNormally);
+  expect(() => song.transposed(-5).transposed(4), returnsNormally);
+  final played = song.resolved(semitones: 1, decapo: true);
+  played.sections.forEach(played.recalledChorus);
 }
 
 /// Every part of a grid line covers text of that line.

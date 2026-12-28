@@ -27,15 +27,17 @@ only (`Song.pm:622`, `Song.pm:642`). In a grid it runs directives
   `Line.verbatim` keeps the text, so code that prints grids goes on working.
 - `GridToken` and `GridCellPart` are sealed, so a `switch` over them is
   complete.
-- A name that is no chord stays in the cell as text with a `null` chord.
+- A name that is no chord stays in the cell as text with a `null` chord. It
+  is reported as `DiagnosticCode.unknownChord`, as in a lyric line.
 - Directives in a grid work as they do in a verse.
 - `Section.gridShape` is the shape that applies. `Section.gridAttributes`
   stays as written.
 
 ## Consequences
 
-- A song has the text of a grid line twice. When a program changes one, it
-  has to change the other.
+- A song has the text of a grid line twice, so a transposition changes both.
+  `moveGridLine` puts the new names into the text and leaves the spaces
+  between the cells as they are.
 - A new token of the format is a breaking change, because the types are
   sealed.
 - A brace-leading line in a grid is no longer text.

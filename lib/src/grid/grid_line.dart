@@ -189,22 +189,36 @@ sealed class GridCellPart {
 /// A chord, or a name that is no chord.
 final class GridChord extends GridCellPart {
   /// Creates a new [GridChord].
-  const GridChord({required this.text, required this.chord});
+  const GridChord({
+    required this.text,
+    required this.chord,
+    List<Chord>? chords,
+  }) : _chords = chords;
 
   /// The text to show: the name of the chord, or what stands there instead.
-  /// An annotation `*Solo` is `Solo`.
+  /// An annotation `*Solo` is `Solo`. A chord may have parentheses or markup
+  /// around it: `(C)`, `<b>C</b>`.
   final String text;
 
-  /// The parsed chord, or `null` when [text] is no chord.
+  /// The chord in [text], or `null` when there is none or more than one.
   final Chord? chord;
+
+  final List<Chord>? _chords;
+
+  /// Every chord in [text], in the same order: two for `C,G`. Unmodifiable.
+  List<Chord> get chords =>
+      _chords ?? List.unmodifiable([if (chord != null) chord!]);
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is GridChord && other.text == text && other.chord == chord;
+      other is GridChord &&
+          other.text == text &&
+          other.chord == chord &&
+          listEquals(other.chords, chords);
 
   @override
-  int get hashCode => Object.hash(text, chord);
+  int get hashCode => Object.hash(text, chord, Object.hashAll(chords));
 
   @override
   String toString() => text;
