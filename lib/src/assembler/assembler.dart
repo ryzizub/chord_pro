@@ -98,11 +98,15 @@ class _Assembler {
   final songs = <Song>[];
 
   List<Directive> directives = <Directive>[];
-  // The part of [directives] that stands outside every section hidden by
-  // its selector. The typed views are reduced from it, because the
+  // The part of [directives] that applies: its own selector does, and it
+  // stands outside every section hidden by its selector, because the
   // selection "applies to _everything_ in the section"
-  // (https://www.chordpro.org/chordpro/chordpro-directives/).
+  // (https://www.chordpro.org/chordpro/chordpro-directives/). The typed
+  // views are reduced from it.
   List<Directive> visibleDirectives = <Directive>[];
+  // The metadata items declared so far in the current song, for selectors.
+  late DeclaredMetadata declared =
+      DeclaredMetadata(autosplit: metadataAutosplit);
   List<Section> sections = <Section>[];
   List<ChordDefinition> chordDefs = <ChordDefinition>[];
   PitchRecorder pitch = PitchRecorder();
@@ -218,7 +222,7 @@ class _Assembler {
   /// Spec: https://www.chordpro.org/chordpro/chordpro-directives/
   void _addSongBoundary(Directive directive) {
     directives.add(directive);
-    if (!_selectorApplies(directive, activeSelectors)) return;
+    if (!_selectorApplies(directive)) return;
     if (_hasSong) finishSong();
     // The optional `toc=` attribute (ChordPro 6.040) is for the new song.
     final toc = parseKv(directive.value ?? '')['toc'];
@@ -232,7 +236,6 @@ class _Assembler {
     _closeOpenAtEndOfSong();
     final metadata = reduceMetadata(
       _metadataDirectives(visibleDirectives, diagnostics),
-      includeSelected: activeSelectors,
       autosplit: metadataAutosplit,
       diagnostics: diagnostics,
     );
@@ -257,10 +260,7 @@ class _Assembler {
         directives: List.unmodifiable(directives),
         sections: List.unmodifiable(sections),
         chordDefinitions: List.unmodifiable(chordDefs),
-        formatting: reduceFormatting(
-          visibleDirectives,
-          includeSelected: activeSelectors,
-        ),
+        formatting: reduceFormatting(visibleDirectives),
         tocSuppressed: pendingTocSuppressed,
         titlesAlignment: titlesAlignment,
         diagrams: diagrams,
@@ -272,6 +272,7 @@ class _Assembler {
     diagrams = null;
     directives = <Directive>[];
     visibleDirectives = <Directive>[];
+    declared = DeclaredMetadata(autosplit: metadataAutosplit);
     sections = <Section>[];
     chordDefs = <ChordDefinition>[];
     pitch = PitchRecorder();
@@ -420,14 +421,19 @@ class _Assembler {
     // Every directive lands in the stream before any branch decides what
     // else to do with it: `Song.directives` is lossless (ADR 0004).
     directives.add(directive);
-    visibleDirectives.add(directive);
+    final applies = _selectorApplies(directive);
+    if (applies) {
+      visibleDirectives.add(directive);
+      final item = _metadataDirective(directive);
+      if (item != null) declared.add(item);
+    }
 
-    if (_applySongSetting(directive)) return;
+    if (_applySongSetting(directive, applies: applies)) return;
 
     // Selector gate. Per spec, "all directives can be conditionally
     // selected … selection applies to everything in the section, up to
     // and including the final section end directive."
-    if (!_selectorApplies(directive, activeSelectors)) {
+    if (!applies) {
       _suppress(directive);
       return;
     }
@@ -435,16 +441,29 @@ class _Assembler {
     _addApplyingDirective(directive);
   }
 
+  /// Whether the selector of [directive] applies where it stands. It names
+  /// an instrument or a user, which the caller passes, or a metadata item
+  /// that was declared before (Song.pm:1564, ADR 0012).
+  bool _selectorApplies(Directive directive) {
+    final selector = directive.selector;
+    if (selector == null) return true;
+    final isActive =
+        activeSelectors.contains(selector) || declared.isTrue(selector);
+    // A selector is only ever recorded together with a positive or negative
+    // polarity (see `_parseInner` in directive_parser.dart), so there is no
+    // `Polarity.none` case to handle here.
+    return directive.polarity == Polarity.negative ? !isActive : isActive;
+  }
+
   /// Applies a song-level setting directive. Returns whether [directive]
-  /// was one, whether or not its selector applies.
-  bool _applySongSetting(Directive directive) {
+  /// was one, whether or not its selector [applies].
+  bool _applySongSetting(Directive directive, {required bool applies}) {
     final name = directive.name;
     // Settings are conditional like every other directive: "all
     // directives can be conditionally selected"
-    // (https://www.chordpro.org/chordpro/chordpro-configuration-selectors/).
+    // (https://www.chordpro.org/chordpro/chordpro-directives/).
     // A suppressed setting is still consumed here, and it already sits in
     // the directive stream.
-    final applies = _selectorApplies(directive, activeSelectors);
 
     // Title-block alignment hint (legacy `{titles}` directive,
     // Song.pm:2204).
@@ -570,7 +589,7 @@ class _Assembler {
     // round-tripping. `{key}`, `{capo}` and `{transpose}` also apply from
     // where they stand (`directives-key/`, `directives-transpose/`), which
     // the reduction cannot tell.
-    final item = name == 'meta' ? _expandMeta(directive) : directive;
+    final item = _metadataDirective(directive);
     if (item == null) return;
     pitch.add(item, autosplit: metadataAutosplit);
     if (item.name == 'key') _checkKey(item);
@@ -582,7 +601,7 @@ class _Assembler {
       directive.value ?? '',
       autosplit: metadataAutosplit,
     ).firstOrNull;
-    if (key == null || key.isEmpty || isKeyName(key)) return;
+    if (key == null || isKeyName(key)) return;
     diagnostics.add(
       Diagnostic(
         severity: DiagnosticSeverity.warning,
@@ -913,23 +932,6 @@ CommentStyle? _commentStyleOf(String name) {
   return null;
 }
 
-/// Returns whether [d]'s selector resolves against [active] selectors.
-///
-/// Per the ChordPro spec, a directive without a selector always applies;
-/// a positive selector (`{name-sel}`) applies when `sel` is in [active];
-/// a negative selector (spec-form `{name-sel!}`, or this library's
-/// non-spec `{name-!sel}` / `{name+sel}` legacy forms) applies when it
-/// is not.
-bool _selectorApplies(Directive d, Set<String> active) {
-  final sel = d.selector;
-  if (sel == null) return true;
-  final isActive = active.contains(sel);
-  // A selector is only ever recorded together with a positive or negative
-  // polarity (see `_parseInner` in directive_parser.dart), so there is no
-  // `Polarity.none` case to handle here.
-  return d.polarity == Polarity.negative ? !isActive : isActive;
-}
-
 _StartKind? _endKindOf(String name) {
   switch (name) {
     case 'end_of_verse':
@@ -1122,26 +1124,14 @@ bool _isNonMetadata(String name) {
       matchFormattingDirective(name) != null;
 }
 
-/// Selects the directives [reduceMetadata] should see: everything that is
-/// not [_isNonMetadata], with `{meta: key value}` expanded into synthetic
-/// `{key: value}` directives so the reducer does not need to know about
-/// `meta`.
-///
-/// Only the metadata reduction sees the expansion: per the reference
-/// implementation `{meta}` declares *metadata* items, so
-/// `{meta: textfont Times}` is metadata named `textfont`, not a
-/// `{textfont}` formatting directive, and [reduceFormatting] is
-/// deliberately given the unexpanded stream.
+/// Selects the directives [reduceMetadata] should see, and reports every
+/// `{meta}` that names no item.
 Iterable<Directive> _metadataDirectives(
   Iterable<Directive> directives,
   List<Diagnostic> diagnostics,
 ) sync* {
   for (final d in directives) {
-    if (d.name != 'meta') {
-      if (!_isNonMetadata(d.name)) yield d;
-      continue;
-    }
-    if ((d.value ?? '').isEmpty) {
+    if (d.name == 'meta' && (d.value ?? '').isEmpty) {
       diagnostics.add(
         Diagnostic(
           severity: DiagnosticSeverity.warning,
@@ -1152,23 +1142,32 @@ Iterable<Directive> _metadataDirectives(
       );
       continue;
     }
-    final item = _expandMeta(d);
+    final item = _metadataDirective(d);
     if (item != null) yield item;
   }
 }
 
-/// The directive `{key: value}` that `{meta: key value}` stands for, or
-/// `null` when [meta] does not have both a name and a value.
-Directive? _expandMeta(Directive meta) {
+/// The metadata directive that [d] is, or `null` when it is
+/// [_isNonMetadata] or a `{meta}` without an item. A `{meta: key value}`
+/// becomes a synthetic `{key: value}`, so that the reducer does not need to
+/// know about `meta`.
+///
+/// Only the metadata reduction sees the expansion: per the reference
+/// implementation `{meta}` declares *metadata* items, so
+/// `{meta: textfont Times}` is metadata named `textfont`, not a
+/// `{textfont}` formatting directive, and [reduceFormatting] is
+/// deliberately given the unexpanded stream.
+Directive? _metadataDirective(Directive d) {
+  if (d.name != 'meta') return _isNonMetadata(d.name) ? null : d;
   // A colon may follow the name: `{meta: artist: A}` (Song.pm:2239).
-  final match = _metaItem.firstMatch(meta.value ?? '');
+  final match = _metaItem.firstMatch(d.value ?? '');
   if (match == null) return null;
   return Directive(
     name: match.group(1)!.toLowerCase(),
-    selector: meta.selector,
-    polarity: meta.polarity,
+    selector: d.selector,
+    polarity: d.polarity,
     value: match.group(2),
-    span: meta.span,
+    span: d.span,
     fromMeta: true,
   );
 }

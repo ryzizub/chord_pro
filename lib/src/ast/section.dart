@@ -88,8 +88,9 @@ class Section {
   final bool isChorusRecall;
 
   /// True when the section's start directive carried a selector that was
-  /// not active for this parse, e.g. `{start_of_verse-guitar}` parsed
-  /// without `guitar` in `selectors`.
+  /// not active, e.g. `{start_of_verse-guitar}` parsed without `guitar` in
+  /// `selectors`, or `{start_of_verse-artist}` in a song without an
+  /// `{artist}` before it.
   ///
   /// The body lines are still captured — tokenized exactly as they would
   /// have been had the selector applied — so a consumer can re-emit the
@@ -103,7 +104,7 @@ class Section {
   /// them. So a `{comment}` inside a suppressed verse is reachable from
   /// the directive stream rather than from [lines].
   ///
-  /// Spec: https://www.chordpro.org/chordpro/chordpro-configuration-selectors/
+  /// Spec: https://www.chordpro.org/chordpro/chordpro-directives/
   final bool isSelectorSuppressed;
 
   /// Any extra `key=value` attributes parsed from the start-of

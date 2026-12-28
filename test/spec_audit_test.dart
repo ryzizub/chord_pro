@@ -986,8 +986,6 @@ soft
           ['yes'],
         );
       },
-      skip: 'AUDIT: selectors are not matched against metadata. '
-          'Recorded in doc/reference/limitations.md.',
     );
   });
 }

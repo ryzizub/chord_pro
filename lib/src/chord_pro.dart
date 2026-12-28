@@ -13,11 +13,14 @@ class ChordPro {
   /// still yields a single empty [Song].
   ///
   /// [selectors] names the conditional selectors that should be treated
-  /// as active. Directives carrying a positive selector (`{title-print}`)
-  /// only contribute to typed metadata and formatting when the selector
-  /// is in this set; directives with a negative selector
-  /// (`{title-!print}` or legacy `{title+print}`) only contribute when it
-  /// is not.
+  /// as active: the instrument and the user. A selector is also active when
+  /// the song declares a metadata item of that name with a true value before
+  /// the directive, so `{comment-artist: …}` applies after `{artist: X}`.
+  /// A directive with a positive selector (`{title-print}`) applies only
+  /// when the selector is active; one with a negative selector
+  /// (`{title-print!}`, or legacy `{title-!print}` and `{title+print}`) only
+  /// when it is not.
+  /// Spec: <https://www.chordpro.org/chordpro/chordpro-directives/>
   ///
   /// [altBrackets] mirrors the `parser.altbrackets` configuration: when
   /// set to a two-character pair (e.g. `«»`), those characters are read

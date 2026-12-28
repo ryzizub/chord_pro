@@ -176,6 +176,15 @@ void main() {
       expect(last({'ukulele'}).transposition, equals(6));
     });
 
+    test('applies a selector that is a metadata item declared before', () {
+      // directives: "exists and has a 'true' value".
+      final song = ChordPro.parseSong(
+        '{transpose-artist: 1}\n[C]la\n{artist: A}\n'
+        '{transpose-artist: 2}\n[C]la',
+      );
+      expect(_each(song, (pitch) => pitch.transposition), equals([0, 2]));
+    });
+
     test('starts anew with each song', () {
       final result = ChordPro.parse(
         '{key: C}\n{capo: 2}\n{transpose: 1}\n[C]la\n{new_song}\n[C]la\n'

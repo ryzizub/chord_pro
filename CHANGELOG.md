@@ -90,6 +90,12 @@
   `Song.formatting` has these values for `chorus`. To give the chorus its
   own value, write `{choruscolour: …}` after `{textcolour: …}`.
   Spec: <https://www.chordpro.org/chordpro/directives-props_chorus_legacy/>
+* A selector is also active when it names a metadata item that was declared
+  before the directive with a value that is not empty, `0`, `false` or
+  `null`. `{comment-artist: …}` after `{artist: X}` was hidden and is now a
+  line, and `{start_of_verse-artist}` is no longer suppressed. If you use
+  such a name for an instrument or a user, rename the selector.
+  Spec: <https://www.chordpro.org/chordpro/chordpro-directives/>
 
 ### New
 

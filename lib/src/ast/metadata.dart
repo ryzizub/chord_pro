@@ -3,6 +3,7 @@ import 'package:chord_pro/src/chord/key_name.dart';
 import 'package:chord_pro/src/diagnostic/diagnostic.dart';
 import 'package:chord_pro/src/directive/directive.dart';
 import 'package:chord_pro/src/util/equality.dart';
+import 'package:chord_pro/src/util/falsy.dart';
 
 /// Structured metadata collected from a song's directives.
 ///
@@ -424,16 +425,13 @@ int? parseColumnCount(String value) =>
   );
 }
 
-/// The values that a metadata [value] holds. With [autosplit] it is split at
-/// `; ` (`chordpro-configuration-generic/`, `Song.pm:2242`).
-List<String> splitMetadataValue(String value, {required bool autosplit}) =>
-    autosplit
-        ? value
-            .split('; ')
-            .map((item) => item.trim())
-            .where((item) => item.isNotEmpty)
-            .toList(growable: false)
-        : [value];
+/// The values that a metadata [value] holds; an empty one holds none. With
+/// [autosplit] it is split at `; ` (`chordpro-configuration-generic/`,
+/// `Song.pm:2242`).
+List<String> splitMetadataValue(String value, {required bool autosplit}) => [
+      for (final item in autosplit ? value.split('; ') : [value])
+        if (item.trim().isNotEmpty) item.trim(),
+    ];
 
 /// The key that a `{key}` with this [value] sets, without the brackets of
 /// `{key: [C]}`.
@@ -443,7 +441,7 @@ List<String> splitMetadataValue(String value, {required bool autosplit}) =>
 /// is the first one as written. Returns `null` for an empty [value].
 String? readKeyValue(String value, {required bool autosplit}) {
   final items = splitMetadataValue(value, autosplit: autosplit);
-  if (value.isEmpty || items.isEmpty) return null;
+  if (items.isEmpty) return null;
   return items
       .firstWhere(isKeyName, orElse: () => items.first)
       .replaceAll(_brackets, '');
@@ -455,11 +453,9 @@ String? readKeyValue(String value, {required bool autosplit}) {
 /// assembler is responsible for passing only metadata-bearing directives
 /// (including those desugared from `{meta: key value}`).
 ///
-/// Directives with a selector (`{title-guitar: …}`) are skipped by
-/// default — callers that know which selectors are active should filter
-/// the input stream before calling this function. When [includeSelected]
-/// is non-empty, directives whose selector is in that set (for the
-/// right polarity) are merged in as if bare.
+/// A selector on a directive is not looked at: whether it applies depends on
+/// the metadata declared before it, so the assembler passes only the
+/// directives that do (ADR 0012).
 ///
 /// When [autosplit] is `true`, a value is split at `; ` into several
 /// values, so `{artist: A; B}` names two artists. `{title}` and
@@ -472,13 +468,12 @@ String? readKeyValue(String value, {required bool autosplit}) {
 /// (`{capo: high}`), instead of dropping it in silence.
 Metadata reduceMetadata(
   Iterable<Directive> directives, {
-  Set<String> includeSelected = const {},
   bool autosplit = true,
   List<Diagnostic>? diagnostics,
 }) {
   final builder = _MetadataBuilder(diagnostics, autosplit: autosplit);
   for (final d in directives) {
-    if (d.isCustomExtension || !_selectorApplies(d, includeSelected)) continue;
+    if (d.isCustomExtension) continue;
     final value = d.value;
     if (value == null) continue;
     builder.add(d, _metadataAliases[d.name] ?? d.name, value);
@@ -486,13 +481,52 @@ Metadata reduceMetadata(
   return builder.build();
 }
 
-/// Whether [d] takes part in the reduction: bare directives always do,
-/// selected ones only when [includeSelected] activates them.
-bool _selectorApplies(Directive d, Set<String> includeSelected) {
-  if (d.selector == null) return true;
-  final active = includeSelected.contains(d.selector);
-  // A selector always comes with a positive or negative polarity.
-  return d.polarity == Polarity.negative ? !active : active;
+/// The metadata items declared so far, as a selector sees them.
+///
+/// "Selection will succeed if this item exists and has a 'true' value
+/// (i.e., not empty, zero, `false` or `null`)"
+/// (https://www.chordpro.org/chordpro/chordpro-directives/).
+class DeclaredMetadata {
+  /// Creates an empty set of items. [autosplit] is that of [reduceMetadata].
+  DeclaredMetadata({required this.autosplit});
+
+  /// Whether a value is split at `; `.
+  final bool autosplit;
+
+  final _values = <String, String>{};
+
+  /// Adds the item that the metadata directive [d] declares, if any.
+  void add(Directive d) {
+    final name = _metadataAliases[d.name] ?? d.name;
+    if (d.isCustomExtension || _isNoItem(name)) return;
+    final values = _split(d, name, d.value ?? '', autosplit: autosplit);
+    if (values.isEmpty) return;
+    // A selector looks at the first value (Song.pm:1572). There is only one
+    // capo: a `{capo: 0}` takes it off.
+    if (name == 'capo') _values.remove(name);
+    _values.putIfAbsent(name, () => values.first);
+  }
+
+  /// Whether the item [name] exists and has a true value.
+  bool isTrue(String name) =>
+      _values.containsKey(name) && !isFalsy(_values[name]);
+}
+
+/// Whether [name] is a setting or a reserved name and not an item.
+bool _isNoItem(String name) =>
+    name == 'transpose' ||
+    name == 'columns' ||
+    _reservedAutogeneratedNames.contains(name);
+
+/// The values that [value] holds; an empty one holds none.
+Iterable<String> _split(
+  Directive d,
+  String name,
+  String value, {
+  required bool autosplit,
+}) {
+  final isWhole = !d.fromMeta && (name == 'title' || name == 'subtitle');
+  return splitMetadataValue(value, autosplit: autosplit && !isWhole);
 }
 
 /// Mutable accumulator behind [reduceMetadata]; [build] freezes it into
@@ -536,15 +570,9 @@ class _MetadataBuilder {
     if (name == 'transpose') return _setTranspose(d, value);
     if (name == 'key') return _addKey(value);
     if (_scalarMetadataNames.contains(name)) _setScalar(name, value);
-    for (final item in _split(d, name, value)) {
+    for (final item in _split(d, name, value, autosplit: autosplit)) {
       _addItem(d, name, item);
     }
-  }
-
-  /// The values that [value] holds.
-  Iterable<String> _split(Directive d, String name, String value) {
-    final isWhole = !d.fromMeta && (name == 'title' || name == 'subtitle');
-    return splitMetadataValue(value, autosplit: autosplit && !isWhole);
   }
 
   void _addKey(String value) {

@@ -441,7 +441,7 @@ Verbatim from `chordpro-directives/`:
 
 - [x] Postfix syntax: `{name-sel: …}`.
 - [x] Negation: `{name-sel!: …}` (selector immediately followed by `!`, before the colon).
-- [ ] Match order: instrument type → user name → metadata truthiness. Falsy = empty / `0` / `false` / `null`.
+- [x] Match order: instrument type → user name → metadata truthiness. Falsy = empty / `0` / `false` / `null`.
 - [x] Matching is case-insensitive (README confirms; spec page does not contradict).
 - [x] Section start may be selected; section END must use the unselected form.
 - [x] Spec lists the rule once and applies it to ALL directives; in practice the parser must gate (at minimum): metadata, formatting, sections (start_of_*), comments, images, layout breaks, chord recalls (`{chorus}`), and chord definitions (`{define}`/`{chord}`).

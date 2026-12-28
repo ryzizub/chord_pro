@@ -1,6 +1,6 @@
 # 0004. Lossless directive stream; selectors gate, they do not delete
 
-- Status: Accepted; the verbatim rule is extended by [0011](0011-song-boundary-ends-any-environment.md)
+- Status: Accepted; the verbatim rule is extended by [0011](0011-song-boundary-ends-any-environment.md), who applies the selectors is changed by [0012](0012-selectors-applied-at-the-directive.md)
 - Date: 2026-09-27 (suppressed sections kept since 0.8.0)
 
 ## Context
